@@ -1,453 +1,679 @@
 .proofly-auth {
-  --auth-ink: #211f2c;
-  --auth-muted: #716f7d;
-  --auth-violet: #6c5ce7;
+  --auth-ink: #fff;
+  --auth-muted: #b8b3c8;
+  --auth-violet: #7c6cff;
+  --auth-border: rgba(255, 255, 255, 0.15);
   display: grid;
-  min-height: 100vh;
   place-items: center;
-  padding: 32px 18px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
   background:
-    radial-gradient(ellipse at 18% 15%, #efedff 0, transparent 34%),
-    radial-gradient(ellipse at 88% 85%, #f5f2ff 0, transparent 35%), #fbfaff;
+    radial-gradient(ellipse at 50% 0%, #43285f 0%, transparent 65%),
+    linear-gradient(180deg, #21152f, #090810);
   color: var(--auth-ink);
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  color-scheme: dark;
+  font-family: Outfit, Inter, system-ui, sans-serif;
 }
-
-.auth-card {
-  width: min(100%, 540px);
-  padding: 42px;
-  border: 1px solid #eeedf5;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 24px 70px #28223b12;
-}
-
-.auth-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--auth-ink);
-  font-size: clamp(20px, 2vw, 22px);
-  font-weight: 750;
-  letter-spacing: -0.7px;
-}
-
-.auth-brand .brand-mark span {
-  background: var(--auth-violet);
-}
-
-.auth-eyebrow {
-  margin: 25px 0 0;
-  color: var(--auth-violet);
-  font-size: clamp(11px, 1vw, 12px);
-  font-weight: 700;
-  letter-spacing: 0.13em;
-}
-
-.auth-card h1 {
-  color: var(--auth-ink);
-  font-size: clamp(26px, 3vw, 32px);
-  font-weight: 680;
-  letter-spacing: -0.045em;
-}
-
-.auth-description {
-  margin: 9px 0 0;
-  color: var(--auth-muted);
-  font-size: clamp(14px, 1.4vw, 16px);
-  line-height: 1.65;
-}
-
-.auth-form {
-  display: grid;
-  gap: 18px;
-  margin-top: 28px;
-}
-
-.auth-form label {
-  display: grid;
-  gap: 8px;
-  color: #454351;
-  font-size: clamp(14px, 1.2vw, 15px);
-  font-weight: 620;
-}
-
-.auth-form input {
-  height: 45px;
-  border-radius: 10px;
-  font-size: 16px;
-}
-
-.auth-submit {
-  width: 100%;
-  min-height: 46px;
-  margin-top: 3px;
-  border-radius: 10px;
-  background: var(--auth-violet);
-  font-size: clamp(14px, 1.4vw, 16px);
-}
-
-.auth-submit:hover {
-  background: #5545d2;
-}
-
-.auth-message {
-  margin: -2px 0 0;
-  font-size: clamp(13px, 1.2vw, 14px);
-  line-height: 1.6;
-}
-
-.auth-error {
-  color: #b42318;
-}
-
-.auth-success {
-  color: #247449;
-}
-
-.auth-switch {
-  margin: 22px 0 0;
-  color: var(--auth-muted);
-  text-align: center;
-  font-size: clamp(13px, 1.2vw, 14px);
-}
-
-.auth-switch a {
-  color: var(--auth-violet);
-  font-weight: 650;
-}
-
-.auth-back {
-  display: block;
-  margin-top: 24px;
-  color: #888594;
-  text-align: center;
-  font-size: clamp(12px, 1.2vw, 14px);
-}
-
-.auth-back:hover,
-.auth-switch a:hover {
-  color: #5545d2;
-}
-
-@media (max-width: 480px) {
-  .auth-card {
-    padding: 32px 32px;
-    border-radius: 16px;
-  }
-
-  .auth-eyebrow {
-    margin-top: 28px;
-  }
-
-  .auth-card h1 {
-    font-size: clamp(24px, 6.5vw, 28px);
-  }
-}
-
-.auth-password-wrapper {
-  position: relative;
-  width: 100%;
-}
-
-.auth-password-wrapper input {
+.proofly-auth *,
+.proofly-auth *::before,
+.proofly-auth *::after {
   box-sizing: border-box;
-  width: 100%;
-  padding-right: 44px;
 }
-
-.auth-password-toggle {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--auth-muted);
-  cursor: pointer;
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: min(100%, 1040px);
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--auth-border);
+  border-radius: 28px;
+  background: #171421;
+  box-shadow:
+    0 30px 100px #0008,
+    0 0 70px #7c6cff12;
 }
-
-.auth-password-toggle:hover {
-  color: var(--auth-violet);
-}
-
-.auth-password-toggle:focus-visible {
-  outline: 2px solid var(--auth-violet);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.auth-forgot-password {
+.auth-showcase {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 6px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-width: 0;
+  padding: clamp(24px, 4vw, 48px);
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 85% 85%, #6948a0 0%, transparent 60%),
+    linear-gradient(145deg, #21173e, #39265d);
 }
-
-.auth-forgot-password a {
-  color: var(--auth-violet);
-  font-size: clamp(13px, 1.2vw, 14px);
-  font-weight: 600;
-  text-decoration: none;
+.auth-showcase-brand {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -1px;
+  margin-bottom: 24px;
 }
-
-.auth-forgot-password a:hover {
-  color: #5545d2;
-  text-decoration: underline;
+.auth-showcase h2 {
+  font-size: clamp(30px, 3.5vw, 48px);
+  line-height: 1.12;
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  margin: 8px 0;
 }
-
-/* Individual form field */
-.auth-field {
+.auth-showcase h2 em {
+  display: block;
+  color: #c3afff;
+  font-style: normal;
+}
+.auth-showcase > p:not(.auth-eyebrow) {
+  color: #d4c9e8;
+  font-size: 14px;
+  margin: 8px 0 20px;
+}
+.auth-preview {
+  align-self: center;
   display: grid;
   gap: 8px;
+  text-align: center;
+  width: 160px;
+  padding: 18px 12px;
+  background: #f5f1ff;
+  color: #211f2c;
+  border: 5px solid #171329;
+  border-radius: 22px;
+  transform: rotate(-7deg);
+  box-shadow: 0 18px 35px #100b2966;
+  font-size: 11px;
+}
+.auth-preview-avatar {
+  display: grid;
+  place-items: center;
+  margin: auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #c3afff;
+  font-size: 18px;
+}
+.auth-preview > span {
+  font-size: 9px;
+  color: #716f7d;
+}
+.auth-preview > div:not(.auth-preview-avatar) {
+  padding: 7px;
+  border-radius: 6px;
+  background: #e5dcfa;
+}
+.auth-preview > div:nth-of-type(2) {
+  background: #6d4aff;
+  color: white;
+}
+.proofly-auth .auth-card {
+  width: min(100%, 480px);
+  margin: auto;
+  padding: 32px 36px;
+  border: 1px solid var(--auth-border);
+  border-radius: 22px;
+  background: #201c2d;
+  box-shadow: 0 24px 70px #0004;
   min-width: 0;
 }
-
-/* Required field asterisk */
-.auth-required {
-  color: #dc2626;
-  font-size: 13px;
-  font-weight: 600;
-  margin-left: 4px;
+.auth-layout .auth-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-shadow: none;
+  border: 0;
+  border-radius: 18px;
 }
-
-/* Individual validation message */
-.auth-field-error {
-  margin: 0;
-  color: #b42318;
-  font-size: clamp(12px, 1.1vw, 13px);
-  font-weight: 400;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-/* Invalid input border */
-.auth-form input.auth-input-error {
-  border-color: #dc2626;
-}
-
-/* Invalid input focus state */
-.auth-form input.auth-input-error:focus {
-  border-color: #dc2626;
-  outline-color: #dc2626;
-  box-shadow: 0 0 0 2px #dc26261a;
-}
-
-/* Responsive spacing */
-@media (max-width: 480px) {
-  .auth-field {
-    gap: 6px;
-  }
-
-  .auth-field-error {
-    font-size: 12px;
-  }
-}
-
-/* Compact layout for smaller laptop screens */
-@media (max-height: 750px) {
-  .auth-field {
-    gap: 5px;
-  }
-
-  .auth-form {
-    gap: 10px;
-  }
-}
-
 .auth-header {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: -30px;
-  margin-top: -24px;
+  margin: 0 0 20px;
 }
-
-/* Mobile view */
-@media (max-width: 480px) {
-  .auth-header {
-    margin-left: -20px;
-    margin-top: -16px;
-  }
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+  text-decoration: none;
 }
-
-/* Smaller laptop screens */
-@media (max-height: 750px) {
-  .auth-header {
-    margin-top: -1px;
-  }
+.auth-brand .brand-mark span {
+  background: var(--auth-violet);
 }
-
+.auth-back,
 .auth-header .auth-back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   margin: 0;
   padding: 0;
-  border-radius: 6px;
-  color: var(--auth-muted, #716f7d);
+  border: 1px solid var(--auth-border);
+  border-radius: 8px;
+  color: var(--auth-muted);
   text-decoration: none;
-  transition:
-    color 0.2s ease,
-    background 0.2s ease;
 }
-
-.auth-header .auth-back:hover {
-  color: var(--auth-violet, #6c5ce7);
-  background: #f5f2ff;
+.auth-back:hover {
+  color: #fff;
+  background: #ffffff10;
 }
-
-.auth-header .auth-back svg {
-  flex-shrink: 0;
-  transform: none;
-}
-
-.auth-header .auth-brand {
-  margin: 0;
-}
-
-.auth-success-container {
-  display: grid;
-  gap: 8px;
-}
-
-.auth-expiry-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 12px;
+.auth-eyebrow {
+  margin: 0 0 8px;
+  color: #b4a8ff;
+  font-size: 11px;
   font-weight: 500;
-  line-height: 1.4;
-  color: var(--auth-muted, #716f7d);
+  letter-spacing: 0.13em;
 }
-
-.auth-expiry-note svg {
-  flex-shrink: 0;
+.auth-card h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
 }
-
-/* Terms and Privacy Policy agreement */
+.auth-description {
+  margin: 9px 0 0;
+  color: var(--auth-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.auth-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+.auth-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.auth-form label {
+  display: grid;
+  gap: 6px;
+  color: #e5e2ed;
+  font-size: 14px;
+  font-weight: 500;
+}
+.auth-required {
+  color: #ff9999;
+  margin-left: 4px;
+  font-size: 12px;
+}
+.proofly-auth .auth-form input:not([type="checkbox"]) {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--auth-border);
+  border-radius: 9px;
+  background: #ffffff0b;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  box-shadow: none;
+}
+.auth-form input::placeholder {
+  color: #a39db5;
+}
+.proofly-auth .auth-form input:not([type="checkbox"]):focus {
+  border-color: var(--auth-violet);
+  box-shadow: 0 0 0 3px #7c6cff22;
+}
+.proofly-auth .auth-form input.auth-input-error:not([type="checkbox"]) {
+  border-color: #f87171;
+}
+.auth-form input:-webkit-autofill {
+  -webkit-text-fill-color: #fff;
+  -webkit-box-shadow: 0 0 0 1000px #292537 inset;
+  caret-color: white;
+}
+.auth-password-wrapper {
+  position: relative;
+  width: 100%;
+}
+.proofly-auth .auth-form .auth-password-wrapper input {
+  padding-right: 46px;
+}
+.auth-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--auth-muted);
+  cursor: pointer;
+}
+.auth-password-toggle:hover {
+  color: #fff;
+}
+.auth-forgot-password {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+.auth-forgot-password a,
+.auth-switch a,
+.auth-agreement-text a {
+  color: #b4a8ff;
+  font-weight: 500;
+  text-decoration: none;
+}
+.auth-forgot-password a {
+  font-size: 13px;
+}
+.auth-forgot-password a:hover,
+.auth-switch a:hover,
+.auth-agreement-text a:hover {
+  text-decoration: underline;
+}
+.proofly-auth .auth-submit {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #6d4aff, #8b75ff);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px #6d4aff30;
+}
+.proofly-auth .auth-submit:hover:not(:disabled) {
+  background: linear-gradient(110deg, #795bff, #9986ff);
+}
+.auth-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.auth-switch {
+  margin: 18px 0 0;
+  color: var(--auth-muted);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+}
 .auth-agreement {
   display: grid;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
-  margin: 6px;
+  margin: 0;
 }
-
 .auth-agreement-row {
   display: flex;
   align-items: flex-start;
   gap: 8px;
 }
-
-/* Override existing authentication input styles */
-.auth-form input.auth-agreement-checkbox {
+.proofly-auth .auth-form input.auth-agreement-checkbox {
   appearance: auto;
-  flex-shrink: 0;
   width: 16px;
   height: 16px;
   min-height: 0;
+  flex-shrink: 0;
   margin: 2px 0 0;
   padding: 0;
-  accent-color: var(--auth-violet, #6c5ce7);
+  accent-color: var(--auth-violet);
   cursor: pointer;
 }
-
 .auth-agreement-text {
-  min-width: 0;
-  color: var(--auth-muted, #716f7d);
-  font-size: clamp(14px, 1vw, 13px);
-  font-weight: 400;
+  color: var(--auth-muted);
+  font-size: 12px;
   line-height: 1.5;
+  min-width: 0;
 }
-
-/* Override existing form label styles */
 .auth-form .auth-agreement-text label {
   display: inline;
   color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-  line-height: inherit;
+  font: inherit;
   cursor: pointer;
 }
-
-.auth-agreement-text a {
-  color: var(--auth-violet, #6c5ce7);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.auth-agreement-text a:hover {
-  text-decoration: underline;
-}
-
-.auth-agreement-text a:focus-visible,
-.auth-agreement-checkbox:focus-visible {
-  outline: 2px solid var(--auth-violet, #6c5ce7);
-  outline-offset: 3px;
-}
-
-/* Invalid checkbox */
-.auth-form input.auth-agreement-checkbox[aria-invalid="true"] {
-  /* outline: 1px solid #dc2626;
-  outline-offset: 1px; */
-  border-radius: 2px;
-}
-
-/* Agreement validation error */
+.auth-message,
+.auth-field-error,
 .auth-agreement-error {
   margin: 0;
-  padding-left: 24px;
-  color: #b42318;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.auth-error,
+.auth-field-error,
+.auth-agreement-error {
+  color: #ff9999;
+}
+.auth-success {
+  color: #86efac;
+}
+.proofly-auth .auth-agreement .auth-error,
+.proofly-auth .auth-agreement .auth-message,
+.proofly-auth .auth-agreement-error {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #ff9999;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.proofly-auth .auth-form input.auth-agreement-checkbox[aria-invalid="true"] {
+  outline: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+.proofly-auth :is(a, button, input[type="checkbox"]):focus-visible {
+  outline: 2px solid #b4a8ff;
+  outline-offset: 3px;
+}
+.auth-success-container {
+  display: grid;
+  gap: 8px;
+}
+.auth-expiry-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--auth-muted);
   font-size: 12px;
   line-height: 1.4;
 }
-
-/* Mobile view */
-@media (max-width: 480px) {
-  .auth-agreement-text {
-    font-size: 12px;
+.auth-expiry-note svg {
+  flex-shrink: 0;
+}
+@media (max-height: 800px) {
+  .proofly-auth {
+    padding-block: 16px;
   }
-
-  .auth-agreement-row {
-    gap: 6px;
+  .proofly-auth .auth-card {
+    padding-block: 24px;
   }
-
-  .auth-agreement-error {
-    padding-left: 22px;
+  .auth-form {
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .auth-header {
+    margin-bottom: 14px;
+  }
+  .auth-showcase-brand {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .proofly-auth {
+    padding: 16px;
+  }
+  .auth-layout {
+    display: block;
+    width: min(100%, 480px);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .auth-showcase {
+    display: none;
+  }
+  .proofly-auth .auth-card {
+    padding: 26px 22px;
+    border: 1px solid var(--auth-border);
+    border-radius: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .proofly-auth * {
+    transition: none !important;
+    animation: none !important;
   }
 }
 
-/* Compact layout for smaller laptop screens */
-@media (max-height: 750px) {
-  .auth-agreement {
-    gap: 3px;
+/* Continuous book layout */
+.proofly-auth {
+  --auth-ink: #211f2c;
+  --auth-muted: #716f7d;
+  --auth-border: #ded8e9;
+  --auth-violet: #6d4aff;
+  color-scheme: light;
+}
+.auth-layout {
+  width: min(100%, 960px);
+  gap: 0;
+  padding: 12px;
+  border: 0;
+  background: linear-gradient(145deg, #eee6ff, #b9a1ed);
+  border-radius: 24px;
+  align-items: stretch;
+}
+.auth-showcase {
+  background: none;
+  border-radius: 0;
+  color: #211f2c;
+  justify-content: center;
+}
+.auth-showcase-brand {
+  color: #6d4aff;
+  text-decoration: none;
+}
+.auth-showcase h2 {
+  font-weight: 600;
+}
+.auth-showcase h2 em {
+  color: #6d4aff;
+}
+.auth-showcase > p:not(.auth-eyebrow) {
+  color: #605375;
+}
+.proofly-auth .auth-card {
+  position: relative;
+  background: #fff;
+  color: #211f2c;
+  border: 0;
+  box-shadow: 0 4px 24px #39235c18;
+}
+.auth-layout .auth-card {
+  padding: 48px 32px 28px;
+}
+.auth-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ded8e9;
+  border-radius: 50%;
+  color: #716f7d;
+  text-decoration: none;
+}
+.auth-close:hover {
+  background: #f1edff;
+  color: #6d4aff;
+}
+.auth-card h1 {
+  color: #211f2c;
+  font-weight: 600;
+}
+.auth-eyebrow,
+.auth-forgot-password a,
+.auth-switch a,
+.auth-legal a {
+  color: #6d4aff;
+}
+.auth-form label {
+  color: #454351;
+}
+.proofly-auth .auth-form input:not([type="checkbox"]) {
+  background: #faf9ff;
+  color: #211f2c;
+}
+.auth-form input::placeholder {
+  color: #817b90;
+}
+.auth-form input:-webkit-autofill {
+  -webkit-text-fill-color: #211f2c;
+  -webkit-box-shadow: 0 0 0 1000px #faf9ff inset;
+  caret-color: #211f2c;
+}
+.auth-password-toggle:hover {
+  color: #6d4aff;
+}
+.auth-error,
+.auth-field-error,
+.auth-agreement-error,
+.auth-required {
+  color: #b42318;
+}
+.proofly-auth .auth-message,
+.proofly-auth .auth-field-error {
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.auth-success {
+  color: #247449;
+}
+.auth-legal {
+  margin: 16px 0 0;
+  text-align: center;
+  color: var(--auth-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.auth-legal a {
+  text-decoration: none;
+  font-weight: 500;
+}
+.auth-legal a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .auth-layout {
+    display: block;
+    padding: 8px;
+    background: linear-gradient(145deg, #eee6ff, #b9a1ed);
   }
-
-  .auth-agreement-text {
-    line-height: 1.4;
+  .auth-showcase {
+    display: block;
+    padding: 12px 18px;
   }
-
-  .auth-card {
-    padding-block: 25px;
+  .auth-showcase-brand {
+    font-size: 24px;
+    margin: 0;
   }
+  .auth-showcase h2,
+  .auth-showcase > p,
+  .auth-showcase .auth-preview {
+    display: none;
+  }
+  .proofly-auth .auth-layout .auth-card {
+    padding: 48px 22px 24px;
+    border: 0;
+  }
+}
 
-  .auth-form {
+/* Route-based authentication dialog: keep landing page visible. */
+dialog.proofly-auth.auth-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(960px, calc(100% - 32px));
+  max-width: none;
+  min-height: 0;
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  overflow: auto;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+  overscroll-behavior: contain;
+}
+dialog.auth-modal:not([open]) {
+  display: none;
+}
+dialog.auth-modal::backdrop {
+  background: rgba(10, 8, 20, 0.65);
+  backdrop-filter: blur(2px);
+}
+.auth-modal .auth-layout {
+  width: 100%;
+  grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
+  min-height: 550px;
+  padding: 10px;
+  box-shadow: none;
+}
+.auth-modal .auth-showcase {
+  padding: 32px;
+}
+.auth-modal .auth-showcase h2 {
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.15;
+}
+.auth-modal .auth-card {
+  height: auto;
+  margin: 0;
+  padding: 50px 30px 28px;
+}
+.auth-modal .auth-close {
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.auth-modal #auth-title:focus {
+  outline: none;
+}
+.auth-modal .auth-form {
+  gap: 12px;
+  margin-top: 20px;
+}
+@media (max-height: 760px) and (min-width: 761px) {
+  .auth-modal .auth-layout {
+    min-height: 500px;
+  }
+  .auth-modal .auth-card {
+    padding: 44px 26px 20px;
+  }
+  .auth-modal .auth-form {
     gap: 8px;
+    margin-top: 14px;
+  }
+  .auth-modal .auth-preview {
+    width: 140px;
+    padding: 12px;
+  }
+}
+@media (max-width: 760px) {
+  dialog.proofly-auth.auth-modal {
+    width: min(480px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    border-radius: 20px;
+  }
+  .auth-modal .auth-layout {
+    min-height: 0;
+    padding: 8px;
+  }
+  .auth-modal .auth-showcase {
+    padding: 12px 18px;
+  }
+  .proofly-auth.auth-modal .auth-layout .auth-card {
+    padding: 46px 20px 24px;
   }
 }
