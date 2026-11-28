@@ -4,9 +4,9 @@ import { api } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Eye, EyeOff, ArrowLeft } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import "./auth-page.css";
-import { AuthAgreement } from "./auth-agreement";
+import { AuthLegalNotice } from "./auth-book-layout";
 
 type AuthPageProps = {
   mode: "login" | "register";
@@ -20,7 +20,6 @@ type FieldErrors = {
   name?: string;
   email?: string;
   password?: string;
-  acceptedTerms?: string;
 };
 
 function getApiErrorMessage(error: unknown) {
@@ -61,7 +60,6 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Clear validation when switching between login and register.
   useEffect(() => {
@@ -70,7 +68,6 @@ export function AuthPage({ mode }: AuthPageProps) {
     setSuccessMessage("");
     setPassword("");
     setShowPassword(false);
-    setAcceptedTerms(false);
   }, [mode]);
 
   function validateField(
@@ -114,23 +111,10 @@ export function AuthPage({ mode }: AuthPageProps) {
     errors.email = validateField("email", email);
     errors.password = validateField("password", password);
 
-    if (!acceptedTerms) {
-      errors.acceptedTerms =
-        "Please accept the Terms of Service and acknowledge the Privacy Policy.";
-    }
 
     setFieldErrors(errors);
 
     return !Object.values(errors).some(Boolean);
-  }
-
-  function handleAgreementChange(checked: boolean) {
-    setAcceptedTerms(checked);
-
-    setFieldErrors((previous) => ({
-      ...previous,
-      acceptedTerms: checked ? undefined : previous.acceptedTerms,
-    }));
   }
 
   function handleFieldChange(field: keyof FieldErrors, value: string) {
@@ -213,26 +197,11 @@ export function AuthPage({ mode }: AuthPageProps) {
   }
 
   return (
-    <main className="proofly-auth">
-      <section className="auth-card" aria-labelledby="auth-title">
-        <div className="auth-header">
-          <Link className="auth-back" to="/" aria-label="Back to Proofly home">
-            <ArrowLeft size={20} aria-hidden="true" />
-          </Link>
-
-          <Link className="auth-brand" to="/" aria-label="Proofly home">
-            <span className="brand-mark" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            <span>proofly</span>
-          </Link>
-        </div>
+    <>
         <p className="auth-eyebrow">
           {isRegister ? "YOUR NEXT CHAPTER STARTS HERE" : "WELCOME BACK"}
         </p>
-        <h1 id="auth-title">
+        <h1 id="auth-title" tabIndex={-1}>
           {isRegister ? "Create your account" : "Log in to Proofly"}
         </h1>
         <p className="auth-description">
@@ -360,7 +329,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           {/* Forgot password - login only */}
           {!isRegister && (
             <div className="auth-forgot-password">
-              <Link to="/forgot-password">Forgot Password?</Link>
+              <Link to="/forgot-password" replace>Forgot Password?</Link>
             </div>
           )}
 
@@ -377,12 +346,6 @@ export function AuthPage({ mode }: AuthPageProps) {
               {successMessage}
             </p>
           )}
-          <AuthAgreement
-            mode={isRegister ? "register" : "login"}
-            checked={acceptedTerms}
-            onChange={handleAgreementChange}
-            error={fieldErrors.acceptedTerms}
-          />
           <Button className="auth-submit" type="submit" disabled={isSubmitting}>
             {isSubmitting
               ? "Please wait..."
@@ -391,13 +354,13 @@ export function AuthPage({ mode }: AuthPageProps) {
                 : "Log in"}
           </Button>
         </form>
+        <AuthLegalNotice />
         <p className="auth-switch">
           {isRegister ? "Already have an account?" : "New to Proofly?"}{" "}
-          <Link to={isRegister ? "/login" : "/register"}>
+          <Link to={isRegister ? "/login" : "/register"} replace>
             {isRegister ? "Log in" : "Create an account"}
           </Link>
         </p>
-      </section>
-    </main>
+    </>
   );
 }
