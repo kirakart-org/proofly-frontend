@@ -368,7 +368,7 @@
       var(--stt-bg) 100%
     ),
     radial-gradient(90% 70% at 50% 100%, rgba(7, 9, 16, 0.55), transparent 55%),
-    radial-gradient(42% 36% at 50% 42%, rgba(7, 9, 20, 0.35), transparent 72%);
+    radial-gradient(42% 36% at 50% 42%, rgba(7, 9, 20, 0.12), transparent 72%);
   pointer-events: none;
 }
 .stt-hero-copy {
@@ -429,8 +429,8 @@
   font-weight: 500;
   color: #fff;
   text-shadow:
-    0 2px 40px rgba(7, 9, 20, 0.45),
-    0 1px 2px rgba(7, 9, 20, 0.25);
+    0 2px 24px rgba(7, 9, 20, 0.2),
+    0 1px 2px rgba(7, 9, 20, 0.12);
 }
 .stt-line {
   display: block;
@@ -453,7 +453,7 @@
   max-width: 500px;
   margin-top: 22px;
   color: rgba(255, 255, 255, 0.9);
-  text-shadow: 0 2px 24px rgba(7, 9, 20, 0.55);
+  text-shadow: 0 2px 14px rgba(7, 9, 20, 0.2);
   font-size: clamp(15px, 1.25vw, 17px);
   line-height: 1.65;
   font-weight: 400;
@@ -2417,7 +2417,7 @@
   overflow: hidden;
   margin: 0 12px 12px;
   border-radius: 24px;
-  min-height: 120px;
+  min-height: 100px;
   display: flex;
   align-items: center;
 }
@@ -2451,7 +2451,7 @@
   width: 100%;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 28px clamp(20px, 4vw, 40px);
+  padding: 20px clamp(20px, 4vw, 40px);
 }
 .stt-footer-brand {
   display: inline-flex;
@@ -2953,7 +2953,7 @@
     justify-items: center;
     text-align: center;
     gap: 12px;
-    padding: 22px 20px;
+    padding: 18px 20px;
   }
   .stt-footer-brand,
   .stt-footer-tag,
