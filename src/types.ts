@@ -1,3 +1,5 @@
+import type { CurrencyCode } from "./lib/currency";
+
 export type Business = {
   id?: number;
   name: string;
@@ -24,6 +26,7 @@ export type Offering = {
   price: string;
   image: string;
   category?: string;
+  currency?: CurrencyCode;
   contactUrl?: string;
   isVisible?: boolean;
 };

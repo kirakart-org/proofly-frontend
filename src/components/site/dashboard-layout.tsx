@@ -18,6 +18,7 @@ import {
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { getPublicProfileUrl } from "../../lib/public-profile";
+import { getSubscriptionPresentation } from "../../lib/subscription";
 import { useProofly } from "../../hooks/use-proofly";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
@@ -32,18 +33,37 @@ const navigation = [
 ];
 
 export function DashboardLayout() {
-  const { data, notify, logout, userEmail } = useProofly();
+  const {
+    data,
+    notify,
+    logout,
+    userEmail,
+    subscriptionInfo,
+    subscriptionStatus,
+    subscriptionError,
+    refreshSubscription,
+    openUpgradeModal,
+  } = useProofly();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isRefreshingSubscription, setIsRefreshingSubscription] = useState(false);
   const [copied, setCopied] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const publicProfileUrl = getPublicProfileUrl(data.business.slug);
   const accountInitials = userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A";
+  const subscriptionPresentation = subscriptionInfo
+    ? getSubscriptionPresentation(subscriptionInfo)
+    : null;
   const title =
     navigation.find((item) => location.pathname.endsWith(`/${item.path}`))?.label ??
-    (location.pathname === "/app" ? "Overview" : "Settings");
+    ({
+      "/app": "Overview",
+      "/app/settings": "Settings",
+      "/app/profile": "Profile",
+      "/app/sessions": "Active sessions",
+    }[location.pathname] ?? "Settings");
   const copyPageLink = async () => {
     if (!publicProfileUrl) {
       notify("Your public page URL is not ready yet.");
@@ -58,7 +78,7 @@ export function DashboardLayout() {
       notify("Copied!");
       window.setTimeout(() => setCopied(false), 1800);
     } catch (error) {
-      notify(error instanceof Error ? `Could not copy link: ${error.message}` : "Could not copy your page link.");
+      notify(error instanceof Error ? `Could not copy link: ${error.message}` : "Could not copy your page link.", "error");
     }
   };
 
@@ -69,10 +89,26 @@ export function DashboardLayout() {
     try {
       await logout();
       notify("You have been logged out.");
-    } catch {
-      notify("You have been logged out locally. The server could not end the session.");
-    } finally {
       navigate("/login", { replace: true });
+    } catch {
+      notify("Unable to end your session. Please try again.", "error");
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
+  const retrySubscriptionStatus = async () => {
+    if (isRefreshingSubscription) return;
+    setIsRefreshingSubscription(true);
+    try {
+      await refreshSubscription();
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Unable to load subscription status.",
+        "error",
+      );
+    } finally {
+      setIsRefreshingSubscription(false);
     }
   };
 
@@ -90,6 +126,36 @@ export function DashboardLayout() {
           <span className="crumb-label">{title}</span>
         </div>
         <div className="topbar-actions">
+          <div className="subscription-topbar-area">
+            {subscriptionStatus === "loading" && (
+              <span className="subscription-plan-badge" role="status">Checking plan…</span>
+            )}
+            {subscriptionStatus === "ready" && subscriptionPresentation && (
+              <span className="subscription-plan-badge" role="status" title={subscriptionPresentation.label}>
+                {subscriptionPresentation.label}
+              </span>
+            )}
+            {subscriptionStatus === "error" && (
+              <button
+                type="button"
+                className="subscription-plan-retry"
+                disabled={isRefreshingSubscription}
+                onClick={() => void retrySubscriptionStatus()}
+                title={subscriptionError}
+              >
+                Plan unavailable · Retry
+              </button>
+            )}
+            {subscriptionStatus === "ready" && subscriptionPresentation?.requiresUpgrade && (
+              <Button
+                size="sm"
+                className="dashboard-upgrade-button"
+                onClick={openUpgradeModal}
+              >
+                Upgrade <ArrowUpRight size={14} />
+              </Button>
+            )}
+          </div>
           {data.business.id && publicProfileUrl ? (
             <a href={publicProfileUrl} target="_blank" rel="noreferrer" className="preview-link">
               <span className="status-dot" /> View live page <ArrowUpRight size={15} />
@@ -141,6 +207,38 @@ export function DashboardLayout() {
             </div>
           </div>}
           <div className="sidebar-footer">
+            {subscriptionStatus === "ready" && subscriptionPresentation && (
+              <>
+                <span
+                  className="subscription-sidebar-status"
+                  title={subscriptionPresentation.label}
+                >
+                  {subscriptionPresentation.label}
+                </span>
+                {subscriptionPresentation.requiresUpgrade && (
+                  <button
+                    type="button"
+                    className="subscription-sidebar-upgrade"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      openUpgradeModal();
+                    }}
+                  >
+                    Upgrade <ArrowUpRight size={14} />
+                  </button>
+                )}
+              </>
+            )}
+            {subscriptionStatus === "error" && (
+              <button
+                type="button"
+                className="subscription-sidebar-retry"
+                disabled={isRefreshingSubscription}
+                onClick={() => void retrySubscriptionStatus()}
+              >
+                Subscription unavailable · Retry
+              </button>
+            )}
             <NavLink to="/app/settings"><Settings2 size={17} /> Settings</NavLink>
             <a href="mailto:hello@proofly.page"><CircleHelp size={17} /> Help & support</a>
           </div>

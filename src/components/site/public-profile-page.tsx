@@ -21,6 +21,12 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../../api.js";
 import { Skeleton } from "../ui/skeleton";
+import {
+  DEFAULT_CURRENCY,
+  formatCurrencyPrice,
+  isCurrencyCode,
+  normalizeCurrencyCode,
+} from "../../lib/currency";
 import type { Business, Offering, Project, Testimonial } from "../../types";
 import { Button } from "../ui/button";
 
@@ -58,6 +64,7 @@ type PublicProductRecord = {
   description: string | null;
   category: string | null;
   price: number | null;
+  currency?: string | null;
   image_url: string | null;
   contact_url: string | null;
   is_visible: boolean;
@@ -188,6 +195,9 @@ function isPublicProductRecord(value: unknown): value is PublicProductRecord {
       (field) => field === null || typeof field === "string",
     ) &&
     (product.price === null || (typeof product.price === "number" && Number.isFinite(product.price))) &&
+    (product.currency === undefined ||
+      product.currency === null ||
+      isCurrencyCode(product.currency)) &&
     typeof product.is_visible === "boolean"
   );
 }
@@ -265,9 +275,8 @@ function toPublicPageContent(response: PublicPageResponse): PublicPageContent {
         type: "Product" as const,
         title: product.name,
         description: product.description ?? "",
-        price: product.price === null
-          ? "Contact for price"
-          : `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(product.price)}`,
+        price: product.price === null ? "" : String(product.price),
+        currency: normalizeCurrencyCode(product.currency),
         image: product.image_url ?? "",
         category: product.category ?? "",
         contactUrl: product.contact_url ?? "",
@@ -565,7 +574,7 @@ export function PublicProfilePage({ username }: { username?: string } = {}) {
               <span className="public-item-category">{item.category || item.type}</span>
               <h3>{item.title}</h3>
               {item.description && <p>{item.description}</p>}
-              <div className="public-offering-footer"><strong>{item.price}</strong><a href={safeExternalUrl(item.contactUrl ?? "") ?? "#contact"} target={item.contactUrl && safeExternalUrl(item.contactUrl) ? "_blank" : undefined} rel={item.contactUrl && safeExternalUrl(item.contactUrl) ? "noreferrer" : undefined}>Enquire <ArrowUpRight size={15} /></a></div>
+              <div className="public-offering-footer"><strong>{formatCurrencyPrice(item.price, item.currency ?? DEFAULT_CURRENCY)}</strong><a href={safeExternalUrl(item.contactUrl ?? "") ?? "#contact"} target={item.contactUrl && safeExternalUrl(item.contactUrl) ? "_blank" : undefined} rel={item.contactUrl && safeExternalUrl(item.contactUrl) ? "noreferrer" : undefined}>Enquire <ArrowUpRight size={15} /></a></div>
             </div>
           </article>)}</div>
         </section>}
