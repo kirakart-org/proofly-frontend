@@ -5,12 +5,23 @@ import { WorkspacePage } from "./components/site/workspace-page";
 import { PublicProfilePage } from "./components/site/public-profile-page";
 import { AuthPage } from "./components/site/auth-page";
 import { getSubdomainUsername } from "./lib/public-profile";
-import { ForgotPasswordPage } from "./components/site/forgot-password";
+import { ForgotPasswordPage, ResetPasswordPage } from "./components/site/forgot-password";
 import { AuthBookLayout } from "./components/site/auth-book-layout";
 import LandingPage from "./components/site/landing-page";
 
 function ProtectedDashboard() {
-  const { isAuthenticated } = useProofly();
+  const { isAuthenticated, isAuthLoading, authRestoreError } = useProofly();
+  if (isAuthLoading) {
+    return <div className="auth-restore-state" role="status">Restoring your session...</div>;
+  }
+  if (authRestoreError) {
+    return (
+      <div className="auth-restore-state" role="alert">
+        <p>{authRestoreError}</p>
+        <button type="button" onClick={() => window.location.reload()}>Try again</button>
+      </div>
+    );
+  }
   return isAuthenticated ? (
     <DashboardLayout />
   ) : (
@@ -21,7 +32,7 @@ function ProtectedDashboard() {
 function AppRoutes() {
   const location = useLocation();
   const path = location.pathname;
-  const isAuth = ["/login", "/register", "/forgot-password"].includes(path);
+  const isAuth = ["/login", "/register", "/forgot-password", "/reset-password"].includes(path);
   return (
     <>
       <Routes
@@ -41,8 +52,8 @@ function AppRoutes() {
       </Routes>
       {isAuth && (
         <AuthBookLayout>
-          {path === "/forgot-password" ? (
-            <ForgotPasswordPage />
+          {path === "/forgot-password" ? <ForgotPasswordPage /> : path === "/reset-password" ? (
+            <ResetPasswordPage />
           ) : (
             <AuthPage mode={path === "/register" ? "register" : "login"} />
           )}

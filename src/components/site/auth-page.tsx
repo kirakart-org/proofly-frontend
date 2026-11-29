@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
 import { Button } from "../ui/button";
@@ -14,6 +14,10 @@ type AuthPageProps = {
 
 type AuthResponse = {
   access_token: string;
+  user?: {
+    name: string;
+    email: string;
+  };
 };
 
 type FieldErrors = {
@@ -49,7 +53,8 @@ function getApiErrorMessage(error: unknown) {
 export function AuthPage({ mode }: AuthPageProps) {
   const isRegister = mode === "register";
   const navigate = useNavigate();
-  const { authenticate } = useProofly();
+  const location = useLocation();
+  const { authenticate, clearSession } = useProofly();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -70,14 +75,21 @@ export function AuthPage({ mode }: AuthPageProps) {
     setShowPassword(false);
   }, [mode]);
 
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("passwordChanged") === "1") {
+      clearSession();
+      setSuccessMessage("Your password has been changed. Log in with your new password.");
+    }
+  }, [clearSession, location.search]);
+
   function validateField(
     field: keyof FieldErrors,
     value: string,
   ): string | undefined {
     switch (field) {
       case "name":
-        if (isRegister && !value.trim()) {
-          return "Enter your name.";
+        if (isRegister && value.trim().length < 2) {
+          return "Your name must be at least 2 characters.";
         }
         break;
 
@@ -94,6 +106,12 @@ export function AuthPage({ mode }: AuthPageProps) {
       case "password":
         if (!value) {
           return "Enter your password.";
+        }
+        if (isRegister && value.length < 8) {
+          return "Use at least 8 characters.";
+        }
+        if (isRegister && value.length > 128) {
+          return "Use no more than 128 characters.";
         }
         break;
     }
@@ -163,17 +181,22 @@ export function AuthPage({ mode }: AuthPageProps) {
 
     try {
       if (isRegister) {
-        await api.post("/auth/register", {
+        const response = (await api.post("/auth/register", {
           name: name.trim(),
           email: email.trim(),
           password,
-        });
-
-        setSuccessMessage("Your account is ready. Sign in to continue.");
-
-        setPassword("");
-        setShowPassword(false);
-        setFieldErrors({});
+        })) as AuthResponse;
+        if (!response?.access_token) {
+          throw new Error(
+            "The server did not return an access token. Please try again.",
+          );
+        }
+        authenticate(
+          response.access_token,
+          response.user?.email ?? email.trim(),
+          response.user?.name ?? name.trim(),
+        );
+        navigate("/app", { replace: true });
       } else {
         const response = (await api.post("/auth/login", {
           email: email.trim(),
@@ -186,7 +209,11 @@ export function AuthPage({ mode }: AuthPageProps) {
           );
         }
 
-        authenticate(response.access_token, email.trim());
+        authenticate(
+          response.access_token,
+          response.user?.email ?? email.trim(),
+          response.user?.name ?? "",
+        );
         navigate("/app", { replace: true });
       }
     } catch (error) {
@@ -231,6 +258,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                   handleFieldChange("name", event.target.value)
                 }
                 placeholder="Your name"
+                maxLength={150}
                 className={fieldErrors.name ? "auth-input-error" : ""}
                 aria-invalid={!!fieldErrors.name}
                 aria-describedby={fieldErrors.name ? "name-error" : undefined}
@@ -301,6 +329,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                   handleFieldChange("password", event.target.value)
                 }
                 placeholder="Enter your password"
+                maxLength={128}
                 className={fieldErrors.password ? "auth-input-error" : ""}
                 aria-invalid={!!fieldErrors.password}
                 aria-describedby={
