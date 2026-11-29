@@ -43,7 +43,12 @@ export function DashboardLayout() {
   const accountInitials = userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A";
   const title =
     navigation.find((item) => location.pathname.endsWith(`/${item.path}`))?.label ??
-    (location.pathname === "/app" ? "Overview" : "Settings");
+    ({
+      "/app": "Overview",
+      "/app/settings": "Settings",
+      "/app/profile": "Profile",
+      "/app/sessions": "Active sessions",
+    }[location.pathname] ?? "Settings");
   const copyPageLink = async () => {
     if (!publicProfileUrl) {
       notify("Your public page URL is not ready yet.");
@@ -58,7 +63,7 @@ export function DashboardLayout() {
       notify("Copied!");
       window.setTimeout(() => setCopied(false), 1800);
     } catch (error) {
-      notify(error instanceof Error ? `Could not copy link: ${error.message}` : "Could not copy your page link.");
+      notify(error instanceof Error ? `Could not copy link: ${error.message}` : "Could not copy your page link.", "error");
     }
   };
 
@@ -69,10 +74,11 @@ export function DashboardLayout() {
     try {
       await logout();
       notify("You have been logged out.");
-    } catch {
-      notify("You have been logged out locally. The server could not end the session.");
-    } finally {
       navigate("/login", { replace: true });
+    } catch {
+      notify("Unable to end your session. Please try again.", "error");
+    } finally {
+      setIsLoggingOut(false);
     }
   };
 

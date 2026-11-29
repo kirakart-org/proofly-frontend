@@ -26,6 +26,7 @@ import { api, ApiError } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
 import { createId, readImageAsDataUrl } from "../../lib/utils";
 import { getPublicProfileUrl } from "../../lib/public-profile";
+import { ProfilePage, SessionsPage } from "./account-pages";
 import {
   createEmptyBusiness,
   isBusinessApiProfile,
@@ -48,7 +49,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { Skeleton } from "../ui/skeleton";
 
-type WorkspaceSection = "overview" | "business" | "offerings" | "portfolio" | "testimonials" | "enquiries" | "settings";
+type WorkspaceSection = "overview" | "business" | "offerings" | "portfolio" | "testimonials" | "enquiries" | "settings" | "profile" | "sessions";
 
 type DashboardSummary = {
   business_name: string;
@@ -412,6 +413,8 @@ export function WorkspacePage({ section: sectionProp }: { section?: WorkspaceSec
   const { section: routeSection } = useParams();
   const section = (sectionProp ?? routeSection ?? "overview") as WorkspaceSection;
   const { businessStatus, businessError, reloadBusiness } = useProofly();
+  if (section === "profile") return <ProfilePage />;
+  if (section === "sessions") return <SessionsPage />;
   if (businessStatus === "loading") return <OverviewSkeleton />;
   if (businessStatus === "error") {
     return (
@@ -965,7 +968,7 @@ function BusinessEditor() {
                 {draft.slug && (
                   <small className={`username-status username-${usernameStatus}`}>
                     {usernameStatus === "checking" && "Checking availability..."}
-                    {usernameStatus === "available" && "Username is available."}
+                    {usernameStatus === "available" && "Domain is available."}
                     {usernameStatus === "taken" && "That username is already taken."}
                     {usernameStatus === "error" && (usernameError || "Could not check username availability.")}
                   </small>
@@ -1939,6 +1942,10 @@ function SettingsPage() {
         <CardHeader><CardTitle>Your account</CardTitle><p>This is the email associated with your Proofly account.</p></CardHeader>
         <CardContent>
           <div className="setting-row"><div className="setting-avatar">{userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A"}</div><div><strong>{userEmail}</strong><small>Account email</small></div></div>
+          <div className="account-page-links">
+            <Link to="/app/profile">Profile and password</Link>
+            <Link to="/app/sessions">Active sessions</Link>
+          </div>
           <SettingToggle title="Enquiry email alerts" description="Get a note when a new client reaches out." checked={data.settings.emailAlerts} onChange={(value) => updateSetting("emailAlerts", value)} />
           <SettingToggle title="Search engine visibility" description="Allow search engines to index your public page." checked={data.settings.searchIndexing} onChange={(value) => updateSetting("searchIndexing", value)} />
         </CardContent>
