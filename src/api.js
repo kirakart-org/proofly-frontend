@@ -7,6 +7,7 @@ const API_BASE_URL = (
 let accessToken = null;
 let refreshPromise = null;
 let onSessionExpired = () => {};
+let onPlanLimitReached = () => {};
 
 function getUrl(path) {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -25,6 +26,39 @@ export class ApiError extends Error {
   }
 }
 
+function findPlanLimitDetails(value, depth = 0) {
+  if (depth > 5 || value == null) return null;
+
+  if (typeof value === "string") {
+    try {
+      return findPlanLimitDetails(JSON.parse(value), depth + 1);
+    } catch {
+      return null;
+    }
+  }
+
+  if (typeof value !== "object") return null;
+  if (value.code === "PLAN_LIMIT_REACHED") {
+    return {
+      code: value.code,
+      message:
+        typeof value.message === "string"
+          ? value.message
+          : "You’ve reached the limit for your current plan.",
+      limit: typeof value.limit === "number" ? value.limit : null,
+      current: typeof value.current === "number" ? value.current : null,
+      upgrade_plan:
+        typeof value.upgrade_plan === "string" ? value.upgrade_plan : null,
+    };
+  }
+
+  for (const key of ["detail", "error", "errors", "message", "data"]) {
+    const result = findPlanLimitDetails(value[key], depth + 1);
+    if (result) return result;
+  }
+  return null;
+}
+
 async function readResponse(response) {
   const responseText = await response.text();
   let responseData = null;
@@ -39,7 +73,10 @@ async function readResponse(response) {
 
   if (!response.ok) {
     const details = responseData?.detail ?? responseData?.errors ?? responseData;
+    const planLimitDetails = findPlanLimitDetails(responseData);
+    if (planLimitDetails) onPlanLimitReached(planLimitDetails);
     const message =
+      planLimitDetails?.message ??
       responseData?.message ??
       (typeof details === "string"
         ? details
@@ -64,6 +101,10 @@ export function setAccessToken(token) {
 
 export function setSessionExpiredHandler(handler) {
   onSessionExpired = handler;
+}
+
+export function setPlanLimitReachedHandler(handler) {
+  onPlanLimitReached = handler;
 }
 
 export async function refreshAccessToken() {
@@ -161,6 +202,7 @@ export const api = {
   refreshAccessToken,
   setAccessToken,
   setSessionExpiredHandler,
+  setPlanLimitReachedHandler,
 };
 
 export default api;

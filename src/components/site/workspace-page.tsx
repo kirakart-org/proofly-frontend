@@ -26,6 +26,13 @@ import { api, ApiError } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
 import { createId, readImageAsDataUrl } from "../../lib/utils";
 import { getPublicProfileUrl } from "../../lib/public-profile";
+import {
+  DEFAULT_CURRENCY,
+  formatCurrencyPrice,
+  isCurrencyCode,
+  normalizeCurrencyCode,
+  SUPPORTED_CURRENCIES,
+} from "../../lib/currency";
 import { ProfilePage, SessionsPage } from "./account-pages";
 import {
   createEmptyBusiness,
@@ -122,6 +129,7 @@ type ProductApiProduct = {
   description: string | null;
   category: string | null;
   price: number | null;
+  currency?: string | null;
   image_url: string | null;
   contact_url: string | null;
   is_visible: boolean;
@@ -143,6 +151,9 @@ function isProductApiProduct(value: unknown): value is ProductApiProduct {
       (field) => field === null || typeof field === "string",
     ) &&
     (product.price === null || (typeof product.price === "number" && Number.isFinite(product.price))) &&
+    (product.currency === undefined ||
+      product.currency === null ||
+      isCurrencyCode(product.currency)) &&
     typeof product.is_visible === "boolean"
   );
 }
@@ -154,9 +165,8 @@ function toProductOffering(product: ProductApiProduct): Offering {
     title: product.name,
     description: product.description ?? "",
     category: product.category ?? "",
-    price: product.price === null
-      ? ""
-      : `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(product.price)}`,
+    price: product.price === null ? "" : String(product.price),
+    currency: normalizeCurrencyCode(product.currency),
     image: product.image_url ?? "",
     contactUrl: product.contact_url ?? "",
     isVisible: product.is_visible,
@@ -233,6 +243,7 @@ function toProductPayload(product: Omit<Offering, "id">, includeVisibility: bool
     description: product.description.trim() || null,
     category: product.category?.trim() || null,
     price,
+    currency: normalizeCurrencyCode(product.currency),
     image_url: normalizeImageUrl(product.image),
     contact_url: product.contactUrl?.trim() || null,
     ...(includeVisibility ? { is_visible: product.isVisible ?? true } : {}),
@@ -1269,7 +1280,7 @@ function OfferingsPage() {
       </div>
       {productStatus === "ready" && shown.length > 0 ? <div className="offering-grid">{shown.map((item) => <Card className="offering-card" key={item.id}>
         <div className="offering-image">{item.type === "Product" ? <ProductCardImage src={item.image} alt={item.title} /> : <img src={item.image || fallbackImage} alt="" />}<Badge>{item.type}</Badge>{item.type === "Product" && item.isVisible === false && <Badge className="offering-hidden-badge">Hidden</Badge>}<button aria-label={`More options for ${item.title}`} disabled={loadingProductId !== null} onClick={() => void openEdit(item)}><MoreHorizontal size={17} /></button></div>
-        <CardContent className="offering-content"><div className="offering-title-row"><h2>{item.title}</h2><strong>{item.price}</strong></div><p>{item.description}</p><div className="offering-actions"><span className={item.type === "Product" && item.isVisible === false ? "offering-status-hidden" : ""}><span className="status-dot" /> {item.type === "Product" && item.isVisible === false ? "Hidden from page" : "On your page"}</span><div><Button variant="ghost" size="icon" aria-label={item.type === "Product" ? "Edit product" : "Edit offering"} disabled={loadingProductId !== null} onClick={() => void openEdit(item)}><Pencil size={15} /></Button><Button variant="ghost" size="icon" aria-label={item.type === "Product" ? "Delete product" : "Delete offering"} disabled={loadingProductId !== null} onClick={() => {
+        <CardContent className="offering-content"><div className="offering-title-row"><h2>{item.title}</h2><strong>{formatCurrencyPrice(item.price, item.currency)}</strong></div><p>{item.description}</p><div className="offering-actions"><span className={item.type === "Product" && item.isVisible === false ? "offering-status-hidden" : ""}><span className="status-dot" /> {item.type === "Product" && item.isVisible === false ? "Hidden from page" : "On your page"}</span><div><Button variant="ghost" size="icon" aria-label={item.type === "Product" ? "Edit product" : "Edit offering"} disabled={loadingProductId !== null} onClick={() => void openEdit(item)}><Pencil size={15} /></Button><Button variant="ghost" size="icon" aria-label={item.type === "Product" ? "Delete product" : "Delete offering"} disabled={loadingProductId !== null} onClick={() => {
           if (item.type === "Product") {
             setDeleteError("");
             setDeleteTarget(item);
@@ -2119,6 +2130,7 @@ function OfferDialog({ open, onOpenChange, initial, onSave, uploadImage }: { ope
           title: initial.title,
           description: initial.description,
           price: initial.price,
+          currency: initial.currency ?? DEFAULT_CURRENCY,
           image: initial.image,
           category: initial.category ?? "",
           contactUrl: initial.contactUrl ?? "",
@@ -2142,11 +2154,37 @@ function OfferDialog({ open, onOpenChange, initial, onSave, uploadImage }: { ope
   }
 
   return <Dialog open={open} onOpenChange={(isOpen) => { if (!isSaving && !isImageUploading) onOpenChange(isOpen); }}><DialogContent><DialogHeader><DialogTitle>{initial ? `Edit ${draft.type.toLowerCase()}` : draft.type === "Product" ? "Add a product" : "Add an offering"}</DialogTitle><DialogDescription>Give this service or product a clear, friendly introduction.</DialogDescription></DialogHeader><form className="dialog-form" onSubmit={handleSubmit}>
-    <Field label="Type"><select value={draft.type} disabled={initial?.type === "Product" || isImageUploading} onChange={(event) => setDraft({ ...draft, type: event.target.value as Offering["type"] })}><option>Service</option><option>Product</option></select></Field>
+    <Field label="Type"><select value={draft.type} disabled={initial?.type === "Product" || isImageUploading} onChange={(event) => {
+      const type = event.target.value as Offering["type"];
+      setDraft({
+        ...draft,
+        type,
+        currency: type === "Product"
+          ? draft.currency ?? DEFAULT_CURRENCY
+          : draft.currency,
+      });
+    }}><option>Service</option><option>Product</option></select></Field>
     <Field label="Name"><Input required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="e.g. Full-day wedding editorial" /></Field>
     <Field label="Description"><Textarea rows={3} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="What's included?" /></Field>
     {draft.type === "Product" && <Field label="Category"><Input value={draft.category ?? ""} onChange={(event) => setDraft({ ...draft, category: event.target.value })} /></Field>}
-    <div className="dialog-two-col"><Field label="Price"><Input required value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} placeholder="₹25,000" /></Field><Field label="Image"><ImageField image={draft.image} onChange={(image) => setDraft({ ...draft, image })} uploadImage={draft.type === "Product" ? uploadImage : undefined} showPreview={draft.type === "Product"} onBusyChange={setIsImageUploading} /></Field></div>
+    <div className="dialog-two-col"><Field label="Price"><Input required value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} placeholder={draft.type === "Product" ? "25,000" : "₹25,000"} /></Field><Field label="Image"><ImageField image={draft.image} onChange={(image) => setDraft({ ...draft, image })} uploadImage={draft.type === "Product" ? uploadImage : undefined} showPreview={draft.type === "Product"} onBusyChange={setIsImageUploading} /></Field></div>
+    <Field label="Currency">
+      <select
+        value={draft.currency ?? DEFAULT_CURRENCY}
+        onChange={(event) =>
+          setDraft({
+            ...draft,
+            currency: normalizeCurrencyCode(event.target.value),
+          })
+        }
+      >
+        {SUPPORTED_CURRENCIES.map(({ code, label }) => (
+          <option key={code} value={code}>
+            {code} — {label}
+          </option>
+        ))}
+      </select>
+    </Field>
     {draft.type === "Product" && <>
       <Field label="Contact URL"><Input type="url" value={draft.contactUrl ?? ""} onChange={(event) => setDraft({ ...draft, contactUrl: event.target.value })} placeholder="https://example.com/contact" /></Field>
       <label className="switch-row">
@@ -2262,6 +2300,6 @@ function TestimonialDialog({ open, onOpenChange, initial, onSave }: { open: bool
   </form></DialogContent></Dialog>;
 }
 
-const emptyOffering: Omit<Offering, "id"> = { type: "Service", title: "", description: "", price: "", image: "" };
+const emptyOffering: Omit<Offering, "id"> = { type: "Service", title: "", description: "", price: "", image: "", currency: DEFAULT_CURRENCY };
 const emptyProject: Omit<Project, "id"> = { title: "", category: "Wedding", caption: "", image: "", projectUrl: "", isVisible: true };
 const fallbackImage = "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=80";

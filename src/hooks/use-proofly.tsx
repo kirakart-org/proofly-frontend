@@ -4,13 +4,18 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
 } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
-import { api, ApiError } from "../api.js";
+import {
+  api,
+  ApiError,
+  type PlanLimitReachedDetails,
+} from "../api.js";
 import {
   createEmptyBusiness,
   isBusinessApiProfile,
@@ -18,6 +23,11 @@ import {
   unwrapBusinessApiProfile,
 } from "../lib/business-profile";
 import type { ProoflyData } from "../types";
+import {
+  SUBSCRIPTION_API_BASE_PATH,
+  readSubscriptionInfo,
+  type SubscriptionInfo,
+} from "../lib/subscription";
 
 type ProoflyContextValue = {
   data: ProoflyData;
@@ -29,6 +39,15 @@ type ProoflyContextValue = {
   userName: string;
   businessStatus: "loading" | "ready" | "empty" | "error";
   businessError: string;
+  subscriptionInfo: SubscriptionInfo | null;
+  subscriptionStatus: "loading" | "ready" | "empty" | "error";
+  subscriptionError: string;
+  refreshSubscription: () => Promise<SubscriptionInfo>;
+  planLimitPrompt: PlanLimitReachedDetails | null;
+  dismissPlanLimitPrompt: () => void;
+  upgradeModalOpen: boolean;
+  openUpgradeModal: () => void;
+  closeUpgradeModal: () => void;
   authenticate: (token: string, email: string, name?: string) => void;
   reloadBusiness: () => void;
   clearSession: () => void;
@@ -91,8 +110,17 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
   );
   const [businessError, setBusinessError] = useState("");
   const [businessReloadCount, setBusinessReloadCount] = useState(0);
+  const [subscriptionInfo, setSubscriptionInfo] = useState<SubscriptionInfo | null>(null);
+  const [subscriptionStatus, setSubscriptionStatus] =
+    useState<ProoflyContextValue["subscriptionStatus"]>("loading");
+  const [subscriptionError, setSubscriptionError] = useState("");
+  const [planLimitPrompt, setPlanLimitPrompt] =
+    useState<PlanLimitReachedDetails | null>(null);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const subscriptionRequestId = useRef(0);
 
   const clearSession = useCallback(() => {
+    subscriptionRequestId.current += 1;
     api.setAccessToken(null);
     setCurrentAccessToken(null);
     setUserEmail("");
@@ -100,11 +128,55 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
     setData(createEmptyData());
     setBusinessStatus("empty");
     setBusinessError("");
+    setSubscriptionInfo(null);
+    setSubscriptionStatus("empty");
+    setSubscriptionError("");
+    setPlanLimitPrompt(null);
+    setUpgradeModalOpen(false);
     setAuthRestoreError("");
   }, []);
+  const dismissPlanLimitPrompt = useCallback(() => setPlanLimitPrompt(null), []);
+  const openUpgradeModal = useCallback(() => setUpgradeModalOpen(true), []);
+  const closeUpgradeModal = useCallback(() => setUpgradeModalOpen(false), []);
+
+  const refreshSubscription = useCallback(async () => {
+    if (!accessToken) {
+      throw new Error("Log in to view your subscription.");
+    }
+
+    const requestId = ++subscriptionRequestId.current;
+    setSubscriptionStatus("loading");
+    setSubscriptionError("");
+    try {
+      const info = readSubscriptionInfo(
+        await api.get(`${SUBSCRIPTION_API_BASE_PATH}/status`),
+      );
+      if (requestId === subscriptionRequestId.current) {
+        setSubscriptionInfo(info);
+        setSubscriptionStatus("ready");
+      }
+      return info;
+    } catch (error) {
+      if (requestId === subscriptionRequestId.current) {
+        setSubscriptionError(
+          error instanceof Error ? error.message : "Unable to load subscription status.",
+        );
+        setSubscriptionStatus("error");
+      }
+      throw error;
+    }
+  }, [accessToken]);
 
   useEffect(() => {
     api.setSessionExpiredHandler(clearSession);
+    api.setPlanLimitReachedHandler(setPlanLimitPrompt);
+    return () => {
+      api.setSessionExpiredHandler(() => {});
+      api.setPlanLimitReachedHandler(() => {});
+    };
+  }, [clearSession]);
+
+  useEffect(() => {
     window.localStorage.removeItem("token");
     window.localStorage.removeItem("proofly-user-email");
     void api.refreshAccessToken()
@@ -127,8 +199,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
         }
       })
       .finally(() => setIsAuthLoading(false));
-    return () => api.setSessionExpiredHandler(() => {});
-  }, [clearSession]);
+  }, []);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -181,6 +252,17 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
   }, [accessToken, businessReloadCount, isAuthLoading]);
 
   useEffect(() => {
+    if (isAuthLoading) return;
+    if (!accessToken) {
+      setSubscriptionInfo(null);
+      setSubscriptionStatus("empty");
+      setSubscriptionError("");
+      return;
+    }
+    void refreshSubscription().catch(() => {});
+  }, [accessToken, isAuthLoading, refreshSubscription]);
+
+  useEffect(() => {
     if (!toast) return;
     const timeout = window.setTimeout(() => setToast(null), 2800);
     return () => window.clearTimeout(timeout);
@@ -190,6 +272,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
     setToast({ message, type });
   }, []);
   const authenticate = useCallback((token: string, email: string, name = "") => {
+    subscriptionRequestId.current += 1;
     api.setAccessToken(token);
     setCurrentAccessToken(token);
     setUserEmail(email);
@@ -197,6 +280,9 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
     setData(createEmptyData());
     setBusinessStatus("loading");
     setBusinessError("");
+    setSubscriptionInfo(null);
+    setSubscriptionStatus("loading");
+    setSubscriptionError("");
     setAuthRestoreError("");
     setBusinessReloadCount((count) => count + 1);
   }, []);
@@ -223,6 +309,15 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
       userName,
       businessStatus,
       businessError,
+      subscriptionInfo,
+      subscriptionStatus,
+      subscriptionError,
+      refreshSubscription,
+      planLimitPrompt,
+      dismissPlanLimitPrompt,
+      upgradeModalOpen,
+      openUpgradeModal,
+      closeUpgradeModal,
       authenticate,
       reloadBusiness,
       clearSession,
@@ -230,7 +325,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
       logoutAll,
       notify,
     }),
-    [data, isAuthenticated, isAuthLoading, authRestoreError, userEmail, userName, businessStatus, businessError, authenticate, reloadBusiness, clearSession, logout, logoutAll, notify],
+    [data, isAuthenticated, isAuthLoading, authRestoreError, userEmail, userName, businessStatus, businessError, subscriptionInfo, subscriptionStatus, subscriptionError, refreshSubscription, planLimitPrompt, dismissPlanLimitPrompt, upgradeModalOpen, openUpgradeModal, closeUpgradeModal, authenticate, reloadBusiness, clearSession, logout, logoutAll, notify],
   );
 
   return (

@@ -1,0 +1,247 @@
+.plan-limit-dialog {
+  max-width: 850px;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  color: #242431;
+}
+
+.plan-limit-dialog-body {
+  padding: 36px;
+}
+
+.plan-limit-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #e8e4ff;
+  border-radius: 999px;
+  background: #f7f5ff;
+  color: #6454c8;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+}
+
+.plan-limit-header {
+  margin: 18px 0 20px;
+  padding-right: 28px;
+  text-align: center;
+}
+
+.plan-limit-title {
+  font-size: clamp(25px, 4vw, 34px);
+  font-weight: 720;
+  letter-spacing: -.045em;
+}
+
+.plan-limit-description {
+  max-width: 560px;
+  margin: 8px auto 0;
+  color: #747582;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.plan-limit-usage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 520px;
+  margin: 0 auto 20px;
+  padding: 11px 14px;
+  border: 1px solid #f0e5dc;
+  border-radius: 10px;
+  background: #fff9f5;
+  color: #795b4e;
+  font-size: 12px;
+}
+
+.plan-limit-usage strong {
+  color: #51382e;
+}
+
+.plan-limit-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.plan-limit-plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 23px;
+  border: 1px solid #e9e9ef;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #fff, #fbfbfd);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.plan-limit-plan-card:hover {
+  transform: translateY(-2px);
+  border-color: #d7d0ff;
+  box-shadow: 0 12px 30px rgba(67, 55, 134, .09);
+}
+
+.plan-limit-plan-card-featured {
+  border-color: #bcb2ff;
+  background: linear-gradient(155deg, #fbfaff, #f5f2ff);
+  box-shadow: 0 10px 30px rgba(96, 79, 190, .1);
+}
+
+.plan-limit-recommended {
+  position: absolute;
+  top: -10px;
+  right: 18px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #6b5ce7;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.plan-limit-plan-card h3 {
+  margin: 0;
+  color: #29283a;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.plan-limit-plan-description {
+  min-height: 37px;
+  margin: 6px 0 0;
+  color: #777987;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.plan-limit-price {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 18px 0 15px;
+  color: #777987;
+  font-size: 11px;
+}
+
+.plan-limit-price strong {
+  color: #29283a;
+  font-size: 34px;
+  font-weight: 750;
+  letter-spacing: -.06em;
+}
+
+.plan-limit-plan-card ul {
+  display: grid;
+  gap: 11px;
+  flex: 1;
+  margin: 0 0 20px;
+  padding: 17px 0 0;
+  border-top: 1px solid #ededf2;
+  list-style: none;
+}
+
+.plan-limit-plan-card li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #555665;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.plan-limit-plan-card li svg {
+  flex: none;
+  color: #6c5ce7;
+}
+
+.plan-limit-plan-button {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.plan-limit-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid #e7e2ff;
+  border-radius: 10px;
+  background: #f8f6ff;
+  color: #5549a5;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.plan-limit-notice-error {
+  border-color: #f0d7d3;
+  background: #fff8f7;
+  color: #984b43;
+}
+
+.plan-limit-notice p {
+  margin: 0;
+}
+
+.plan-limit-notice button {
+  color: #5d4ac8;
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.plan-limit-notice button:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.plan-limit-secure-note {
+  margin: 17px 0 0;
+  color: #999aa5;
+  font-size: 10px;
+  text-align: center;
+}
+
+@media (max-width: 620px) {
+  .plan-limit-dialog {
+    max-height: 88vh;
+  }
+
+  .plan-limit-dialog-body {
+    padding: 27px 19px 22px;
+  }
+
+  .plan-limit-header {
+    margin: 15px 0 17px;
+  }
+
+  .plan-limit-plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .plan-limit-plan-card {
+    padding: 19px;
+  }
+
+  .plan-limit-plan-description {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-limit-plan-card {
+    transition: none;
+  }
+}

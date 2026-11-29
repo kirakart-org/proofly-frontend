@@ -1987,6 +1987,67 @@
   align-items: stretch;
   padding-top: 34px;
 }
+.stt-root .stt-btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.stt-subscription-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--stt-line-2);
+  border-radius: 14px;
+  background: var(--stt-panel);
+}
+.stt-subscription-notice strong {
+  display: block;
+  font-size: 15px;
+}
+.stt-subscription-notice p {
+  margin-top: 5px;
+  color: var(--stt-mute);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.stt-subscription-notice-success {
+  border-color: rgba(90, 208, 138, 0.42);
+}
+.stt-subscription-notice-success strong {
+  color: var(--stt-ok);
+}
+.stt-subscription-notice-pending {
+  border-color: rgba(243, 178, 122, 0.42);
+}
+.stt-subscription-notice-pending strong {
+  color: #f3b27a;
+}
+.stt-subscription-notice-error {
+  border-color: rgba(230, 112, 112, 0.48);
+}
+.stt-subscription-notice-error strong {
+  color: #f08a8a;
+}
+.stt-subscription-refresh,
+.stt-subscription-dismiss {
+  margin-top: 10px;
+  color: #f3b27a;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.stt-subscription-refresh:disabled {
+  cursor: wait !important;
+  opacity: 0.65;
+}
+.stt-subscription-dismiss {
+  flex: none;
+  margin-top: 0;
+  color: var(--stt-mute);
+}
 .stt-plan {
   --mx: 50%;
   --my: 0px;
