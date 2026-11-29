@@ -8,6 +8,7 @@ import { getSubdomainUsername } from "./lib/public-profile";
 import { ForgotPasswordPage, ResetPasswordPage } from "./components/site/forgot-password";
 import { AuthBookLayout } from "./components/site/auth-book-layout";
 import LandingPage from "./components/site/landing-page";
+import { PlanLimitUpgradeDialog } from "./components/site/plan-limit-upgrade-dialog";
 
 function ProtectedDashboard() {
   const { isAuthenticated, isAuthLoading, authRestoreError } = useProofly();
@@ -43,6 +44,7 @@ function AppRoutes() {
         }
       >
         <Route path="/" element={<LandingPage />} />
+        <Route path="/pricing" element={<LandingPage initialSection="pricing" />} />
         <Route path="/app" element={<ProtectedDashboard />}>
           <Route index element={<WorkspacePage section="overview" />} />
           <Route path=":section" element={<WorkspacePage />} />
@@ -69,6 +71,7 @@ export default function App() {
     return <PublicProfilePage username={subdomainUsername} />;
   return (
     <ProoflyProvider>
+      <PlanLimitUpgradeDialog />
       <AppRoutes />
     </ProoflyProvider>
   );

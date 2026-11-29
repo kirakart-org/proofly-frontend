@@ -4,7 +4,7 @@ import * as React from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./landing-page-template.css";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -100,12 +100,14 @@ export type SttPlan = {
   featured?: boolean;
 };
 export type SttPricing = SttHeading & {
-  monthlyLabel: string;
-  yearlyLabel: string;
-  discount: number;
   ribbon: string;
   note: string;
   ribbonPhoto: SttPhoto | null;
+};
+export type SttSubscriptionNotice = {
+  type: "success" | "pending" | "error";
+  title: string;
+  message: string;
 };
 export type SttTestimonial = {
   name: string;
@@ -160,8 +162,14 @@ export type SummitTeamsTemplateProps = {
   /** Definite height of one "screen". Never inherited from a parent. */
   height?: string;
   className?: string;
+  initialSection?: SttSection;
   onJoin?: (email: string) => unknown;
-  onSelectPlan?: (plan: SttPlan, billing: "monthly" | "yearly") => unknown;
+  onSelectPlan?: (plan: SttPlan, billing: "monthly") => unknown;
+  checkoutPendingPlan?: string | null;
+  subscriptionNotice?: SttSubscriptionNotice | null;
+  isRefreshingSubscription?: boolean;
+  onRefreshSubscription?: () => unknown;
+  onDismissSubscriptionNotice?: () => unknown;
   onCta?: (which: "primary" | "secondary") => unknown;
 };
 
@@ -665,22 +673,6 @@ export function paintRows(
 // #endregion range
 
 // #region logic
-/** Monthly or yearly price, as the per-month figure plus what is billed. */
-export function priceFor(
-  monthly: number,
-  billing: "monthly" | "yearly",
-  discount: number,
-) {
-  const round = (n: number) => Math.round(n * 100) / 100;
-  if (billing === "monthly") return { perMonth: monthly, billed: monthly };
-  const perMonth = round(monthly * (1 - discount));
-  return { perMonth, billed: round(perMonth * 12) };
-}
-
-export function formatMoney(n: number) {
-  return Number.isInteger(n) ? String(n) : n.toFixed(2);
-}
-
 export function isEmail(s: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
 }
@@ -1156,9 +1148,6 @@ export const DEFAULT_PRICING = {
   label: "Pricing & Plans",
   title: "Affordable Pricing Plans",
   text: "Flexible, transparent pricing to support your team's productivity and growth at every stage.",
-  monthlyLabel: "Billed Monthly",
-  yearlyLabel: "Billed yearly",
-  discount: 0.2,
   ribbon: "Our Recommendation",
   note: "Renews automatically. Cancel anytime.",
   ribbonPhoto: photo(
@@ -1872,7 +1861,7 @@ function scrollToEl(
   el: HTMLElement,
   smooth: boolean,
 ) {
-  const behavior = smooth ? "smooth" : "auto";
+  const behavior = smooth ? "smooth" : "instant";
   if (scroller === window) {
     window.scrollTo({
       top: el.getBoundingClientRect().top + window.scrollY - 8,
@@ -3399,19 +3388,25 @@ function Pricing({
   plans,
   reduced,
   onSelect,
+  checkoutPendingPlan,
+  subscriptionNotice,
+  isRefreshingSubscription,
+  onRefreshSubscription,
+  onDismissSubscriptionNotice,
   uid,
 }: {
   head: SttPricing;
   plans: SttPlan[];
   reduced: boolean;
-  onSelect?: (p: SttPlan, b: "monthly" | "yearly") => unknown;
+  onSelect?: (p: SttPlan, b: "monthly") => unknown;
+  checkoutPendingPlan?: string | null;
+  subscriptionNotice?: SttSubscriptionNotice | null;
+  isRefreshingSubscription?: boolean;
+  onRefreshSubscription?: () => unknown;
+  onDismissSubscriptionNotice?: () => unknown;
   uid: string;
 }) {
-  const [billing, setBilling] = React.useState(
-    "monthly" as "monthly" | "yearly",
-  );
   const [chosen, setChosen] = React.useState("");
-  const yearly = billing === "yearly";
   const spot = (e: React.MouseEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--mx", e.clientX - r.left + "px");
@@ -3435,34 +3430,10 @@ function Pricing({
             {head.text}
           </p>
         </div>
-        <div className="stt-billing" data-stt-reveal="">
-          <button
-            type="button"
-            data-on={!yearly ? "" : undefined}
-            onClick={() => setBilling("monthly")}
-          >
-            {head.monthlyLabel}
-          </button>
-          <Toggle
-            on={yearly}
-            label={head.yearlyLabel}
-            onChange={(v) => setBilling(v ? "yearly" : "monthly")}
-          />
-          <button
-            type="button"
-            data-on={yearly ? "" : undefined}
-            onClick={() => setBilling("yearly")}
-          >
-            {head.yearlyLabel}
-          </button>
-          <b className="stt-save" data-on={yearly ? "" : undefined}>
-            Save {Math.round(head.discount * 100)}%
-          </b>
-        </div>
       </div>
       <div className="stt-plans">
         {plans.map((p) => {
-          const pr = priceFor(p.price, billing, head.discount);
+          const isPending = checkoutPendingPlan === p.id;
           return (
             <article
               key={p.id}
@@ -3492,7 +3463,7 @@ function Pricing({
                 <p className="stt-plan-blurb">{p.blurb}</p>
                 <div className="stt-price">
                   <strong>
-                    ₹<Price value={pr.perMonth} reduced={reduced} />
+                    ₹<Price value={p.price} reduced={reduced} />
                   </strong>
                   <span className="stt-unit">
                     <Icon
@@ -3504,11 +3475,7 @@ function Pricing({
                     {p.unit}
                   </span>
                 </div>
-                <span className="stt-billed">
-                  {yearly
-                    ? "per month, " + formatMoney(pr.billed) + " billed yearly"
-                    : "per month, billed monthly"}
-                </span>
+                <span className="stt-billed">per month, billed monthly</span>
                 <ul className="stt-feats">
                   {p.features.map((f) => (
                     <li key={f}>
@@ -3526,12 +3493,17 @@ function Pricing({
                     (p.featured ? "stt-btn-dark" : "stt-btn-light")
                   }
                   data-chosen={chosen === p.id ? "" : undefined}
+                  disabled={Boolean(checkoutPendingPlan)}
+                  aria-busy={isPending}
                   onClick={() => {
-                    setChosen(p.id);
-                    if (onSelect) onSelect(p, billing);
+                    if (checkoutPendingPlan) return;
+                    if (onSelect) void onSelect(p, "monthly");
+                    else setChosen(p.id);
                   }}
                 >
-                  {chosen === p.id ? (
+                  {isPending ? (
+                    <>Processing...</>
+                  ) : chosen === p.id ? (
                     <>
                       <Icon name="check" size={14} /> Selected
                     </>
@@ -3547,6 +3519,38 @@ function Pricing({
           );
         })}
       </div>
+      {subscriptionNotice && (
+        <div
+          className={`stt-subscription-notice stt-subscription-notice-${subscriptionNotice.type}`}
+          role={subscriptionNotice.type === "error" ? "alert" : "status"}
+          aria-live={subscriptionNotice.type === "error" ? "assertive" : "polite"}
+        >
+          <div>
+            <strong>{subscriptionNotice.title}</strong>
+            <p>{subscriptionNotice.message}</p>
+            {subscriptionNotice.type === "pending" && onRefreshSubscription && (
+              <button
+                type="button"
+                className="stt-subscription-refresh"
+                disabled={isRefreshingSubscription}
+                onClick={() => void onRefreshSubscription()}
+              >
+                {isRefreshingSubscription ? "Refreshing status..." : "Refresh subscription status"}
+              </button>
+            )}
+          </div>
+          {onDismissSubscriptionNotice && (
+            <button
+              type="button"
+              className="stt-subscription-dismiss"
+              aria-label="Dismiss subscription message"
+              onClick={() => void onDismissSubscriptionNotice()}
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -3975,6 +3979,7 @@ export default function SummitTeamsTemplate(
   props: SummitTeamsTemplateProps = {},
 ) {
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     brand = DEFAULT_BRAND,
     nav = DEFAULT_NAV,
@@ -4000,8 +4005,14 @@ export default function SummitTeamsTemplate(
     accent = "#f3b27a",
     height = "100svh",
     className,
+    initialSection,
     onJoin,
     onSelectPlan,
+    checkoutPendingPlan,
+    subscriptionNotice,
+    isRefreshingSubscription,
+    onRefreshSubscription,
+    onDismissSubscriptionNotice,
     onCta,
   } = props;
   const reduced = useReducedMotion();
@@ -4396,7 +4407,7 @@ export default function SummitTeamsTemplate(
     };
   }, [reduced]);
 
-  const go = (to: SttSection) => {
+  const go = (to: SttSection, smooth = !reduced) => {
     setMenu(false);
     const root = rootRef.current;
     if (!root) return;
@@ -4404,7 +4415,7 @@ export default function SummitTeamsTemplate(
       to === "top"
         ? root
         : (root.querySelector("#" + uid + "-" + to) as HTMLElement | null);
-    if (el) scrollToEl(scrollerRef.current || window, el, !reduced);
+    if (el) scrollToEl(scrollerRef.current || window, el, smooth);
   };
   const navClick = (l: SttNavLink) => (e: React.MouseEvent) => {
     if (l.to) {
@@ -4412,6 +4423,18 @@ export default function SummitTeamsTemplate(
       go(l.to);
     }
   };
+  const sectionToOpen =
+    initialSection ?? (location.pathname === "/pricing" ? "pricing" : undefined);
+  React.useEffect(() => {
+    if (!sectionToOpen || sectionToOpen === "top") return;
+    const frame = window.requestAnimationFrame(() => {
+      const section = rootRef.current?.querySelector<HTMLElement>(
+        `#${uid}-${sectionToOpen}`,
+      );
+      section?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [sectionToOpen, uid]);
   const year = new Date().getFullYear();
 
   return (
@@ -4584,6 +4607,11 @@ export default function SummitTeamsTemplate(
           plans={plans}
           reduced={reduced}
           onSelect={onSelectPlan}
+          checkoutPendingPlan={checkoutPendingPlan}
+          subscriptionNotice={subscriptionNotice}
+          isRefreshingSubscription={isRefreshingSubscription}
+          onRefreshSubscription={onRefreshSubscription}
+          onDismissSubscriptionNotice={onDismissSubscriptionNotice}
           uid={uid}
         />
 

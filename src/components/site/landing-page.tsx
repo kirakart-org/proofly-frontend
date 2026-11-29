@@ -1,5 +1,7 @@
 "use client";
 
+import { useNavigate } from "react-router-dom";
+import { useProofly } from "../../hooks/use-proofly";
 import SummitTeamsTemplate from "./summit-agreement-template";
 import type {
   SttAccess,
@@ -13,6 +15,7 @@ import type {
   SttNavLink,
   SttPlan,
   SttPricing,
+  SttSection,
   SttStep,
   SttTestimonial,
   SttUser,
@@ -364,11 +367,8 @@ const pricing: SttPricing = {
   label: "Simple, transparent pricing",
   title: "One page. More possibilities.",
   text: "Everything you need to showcase your work, share your services, and turn visitors into customers.",
-  monthlyLabel: "Monthly",
-  yearlyLabel: "Yearly",
-  discount: 0.167,
   ribbon: "Most Popular",
-  note: "Save 2 months with yearly billing. Cancel anytime.",
+  note: "Billed monthly. Cancel anytime.",
   ribbonPhoto: bg("50% 40%"),
 };
 
@@ -420,7 +420,7 @@ const plans: SttPlan[] = [
     price: 499,
     unit: "Per month",
     icon: "spark",
-    cta: "Choose Business",
+    cta: "Upgrade to Business",
     features: [
       "Everything in Pro",
       "AI-assisted profile content",
@@ -509,7 +509,27 @@ const footer: SttFooter = {
   photo: bg("62% 55%"),
 };
 
-export default function LandingPage() {
+export default function LandingPage({
+  initialSection,
+}: {
+  initialSection?: SttSection;
+}) {
+  const navigate = useNavigate();
+  const { isAuthenticated, isAuthLoading, notify } = useProofly();
+
+  function handleSelectPlan(plan: SttPlan) {
+    if (isAuthLoading) {
+      notify("Please wait while we restore your session, then try again.", "info");
+      return;
+    }
+    if (!isAuthenticated) {
+      navigate(plan.id === "free" ? "/register" : "/login");
+      return;
+    }
+
+    navigate("/app");
+  }
+
   return (
     <SummitTeamsTemplate
       accent="#7c6cff"
@@ -528,6 +548,7 @@ export default function LandingPage() {
       stages={stages}
       access={access}
       pricing={pricing}
+      initialSection={initialSection}
       plans={plans}
       testimonialsHeading={testimonialsHeading}
       testimonials={testimonials}
@@ -535,7 +556,7 @@ export default function LandingPage() {
       cta={cta}
       footer={footer}
       onJoin={(email) => console.log("join", email)}
-      onSelectPlan={(plan, billing) => console.log("plan", plan.id, billing)}
+      onSelectPlan={handleSelectPlan}
       onCta={(which) => console.log("cta", which)}
     />
   );
