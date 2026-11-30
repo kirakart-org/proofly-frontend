@@ -1,10 +1,11 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api } from "../../api.js";
+import { api, ApiError } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Eye, EyeOff } from "lucide-react";
+import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
 import "./auth-page.css";
 import { AuthLegalNotice } from "./auth-book-layout";
 
@@ -65,6 +66,9 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
+  const authRequestInFlight = useRef(false);
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
 
   // Clear validation when switching between login and register.
   useEffect(() => {
@@ -168,6 +172,9 @@ export function AuthPage({ mode }: AuthPageProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (authRequestInFlight.current) {
+      return;
+    }
 
     setErrorMessage("");
     setSuccessMessage("");
@@ -177,6 +184,7 @@ export function AuthPage({ mode }: AuthPageProps) {
       return;
     }
 
+    authRequestInFlight.current = true;
     setIsSubmitting(true);
 
     try {
@@ -219,8 +227,57 @@ export function AuthPage({ mode }: AuthPageProps) {
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error));
     } finally {
+      authRequestInFlight.current = false;
       setIsSubmitting(false);
     }
+  }
+
+  async function handleGoogleSuccess(response: CredentialResponse) {
+    if (authRequestInFlight.current) {
+      return;
+    }
+    if (!response.credential) {
+      setErrorMessage("Google did not return a sign-in credential. Please try again.");
+      return;
+    }
+
+    authRequestInFlight.current = true;
+    setErrorMessage("");
+    setSuccessMessage("");
+    setIsSubmitting(true);
+    setIsGoogleSubmitting(true);
+
+    try {
+      const authResponse = (await api.post("/auth/google", {
+        credential: response.credential,
+      })) as AuthResponse;
+      if (!authResponse?.access_token) {
+        throw new Error(
+          "The server did not return an access token. Please try again.",
+        );
+      }
+
+      authenticate(
+        authResponse.access_token,
+        authResponse.user?.email ?? "",
+        authResponse.user?.name ?? "",
+      );
+      navigate("/app", { replace: true });
+    } catch (error) {
+      setErrorMessage(
+        error instanceof ApiError && error.status === 409
+          ? "An account with this email already exists. Please log in using your existing sign-in method."
+          : getApiErrorMessage(error),
+      );
+    } finally {
+      authRequestInFlight.current = false;
+      setIsSubmitting(false);
+      setIsGoogleSubmitting(false);
+    }
+  }
+
+  function handleGoogleError() {
+    setErrorMessage("Google Sign-In could not be completed. Please try again.");
   }
 
   return (
@@ -382,6 +439,34 @@ export function AuthPage({ mode }: AuthPageProps) {
                 ? "Create account"
                 : "Log in"}
           </Button>
+          {googleClientId ? (
+            <div className="auth-google-section">
+              <div className="auth-google-divider" aria-hidden="true">
+                <span>or continue with</span>
+              </div>
+              {isGoogleSubmitting ? (
+                <p className="auth-google-loading" role="status">
+                  Signing in with Google...
+                </p>
+              ) : (
+                <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                  text="continue_with"
+                  theme="outline"
+                  size="large"
+                  shape="rectangular"
+                  logo_alignment="left"
+                  width={320}
+                  containerProps={{ className: "auth-google-button" }}
+                />
+              )}
+            </div>
+          ) : (
+            <p className="auth-message auth-error" role="status">
+              Google Sign-In is unavailable because its client ID is not configured.
+            </p>
+          )}
         </form>
         <AuthLegalNotice />
         <p className="auth-switch">

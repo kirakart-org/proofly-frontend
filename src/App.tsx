@@ -9,6 +9,7 @@ import { ForgotPasswordPage, ResetPasswordPage } from "./components/site/forgot-
 import { AuthBookLayout } from "./components/site/auth-book-layout";
 import LandingPage from "./components/site/landing-page";
 import { PlanLimitUpgradeDialog } from "./components/site/plan-limit-upgrade-dialog";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 
 function ProtectedDashboard() {
   const { isAuthenticated, isAuthLoading, authRestoreError } = useProofly();
@@ -69,10 +70,16 @@ export default function App() {
   const subdomainUsername = getSubdomainUsername(window.location.hostname);
   if (subdomainUsername)
     return <PublicProfilePage username={subdomainUsername} />;
-  return (
+  const app = (
     <ProoflyProvider>
       <PlanLimitUpgradeDialog />
       <AppRoutes />
     </ProoflyProvider>
+  );
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+  return googleClientId ? (
+    <GoogleOAuthProvider clientId={googleClientId}>{app}</GoogleOAuthProvider>
+  ) : (
+    app
   );
 }
