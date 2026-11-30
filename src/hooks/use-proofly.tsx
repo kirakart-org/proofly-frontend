@@ -17,7 +17,7 @@ import {
   type PlanLimitReachedDetails,
 } from "../api.js";
 import {
-  createEmptyBusiness,
+  createEmptyBusiness, 
   isBusinessApiProfile,
   toBusinessDraft,
   unwrapBusinessApiProfile,
