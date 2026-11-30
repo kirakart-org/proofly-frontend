@@ -63,6 +63,7 @@ type PublicProductRecord = {
   name: string;
   description: string | null;
   category: string | null;
+  type?: "Product" | "Service" | null;
   price: number | null;
   currency?: string | null;
   image_url: string | null;
@@ -194,6 +195,10 @@ function isPublicProductRecord(value: unknown): value is PublicProductRecord {
     [product.description, product.category, product.image_url, product.contact_url].every(
       (field) => field === null || typeof field === "string",
     ) &&
+    (product.type === undefined ||
+      product.type === null ||
+      product.type === "Product" ||
+      product.type === "Service") &&
     (product.price === null || (typeof product.price === "number" && Number.isFinite(product.price))) &&
     (product.currency === undefined ||
       product.currency === null ||
@@ -272,7 +277,7 @@ function toPublicPageContent(response: PublicPageResponse): PublicPageContent {
       .filter((product) => product.is_visible && product.business_id === business.id)
       .map((product) => ({
         id: String(product.id),
-        type: "Product" as const,
+        type: product.type ?? "Product",
         title: product.name,
         description: product.description ?? "",
         price: product.price === null ? "" : String(product.price),
@@ -571,10 +576,10 @@ export function PublicProfilePage({ username }: { username?: string } = {}) {
           <div className="public-offering-grid">{page.offerings.map((item) => <article className="public-offering" key={item.id}>
             <PublicImage src={item.image} alt={item.title} className="public-offering-image" placeholder="Image unavailable" />
             <div className="public-offering-copy">
-              <span className="public-item-category">{item.category || item.type}</span>
+              <span className="public-item-category">{item.type}{item.category ? ` · ${item.category}` : ""}</span>
               <h3>{item.title}</h3>
               {item.description && <p>{item.description}</p>}
-              <div className="public-offering-footer"><strong>{formatCurrencyPrice(item.price, item.currency ?? DEFAULT_CURRENCY)}</strong><a href={safeExternalUrl(item.contactUrl ?? "") ?? "#contact"} target={item.contactUrl && safeExternalUrl(item.contactUrl) ? "_blank" : undefined} rel={item.contactUrl && safeExternalUrl(item.contactUrl) ? "noreferrer" : undefined}>Enquire <ArrowUpRight size={15} /></a></div>
+              <div className="public-offering-footer"><strong>{formatCurrencyPrice(item.price, item.currency ?? DEFAULT_CURRENCY)}{item.price.trim() && <span className="public-offering-currency">{item.currency ?? DEFAULT_CURRENCY}</span>}</strong><a href={safeExternalUrl(item.contactUrl ?? "") ?? "#contact"} target={item.contactUrl && safeExternalUrl(item.contactUrl) ? "_blank" : undefined} rel={item.contactUrl && safeExternalUrl(item.contactUrl) ? "noreferrer" : undefined}>Enquire <ArrowUpRight size={15} /></a></div>
             </div>
           </article>)}</div>
         </section>}
