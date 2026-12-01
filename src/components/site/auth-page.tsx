@@ -2,6 +2,11 @@ import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
+import {
+  captureReferralCodeFromSearch,
+  clearStoredReferralCode,
+  getStoredReferralCode,
+} from "../../lib/referrals";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Eye, EyeOff } from "lucide-react";
@@ -78,6 +83,10 @@ export function AuthPage({ mode }: AuthPageProps) {
     setPassword("");
     setShowPassword(false);
   }, [mode]);
+
+  useEffect(() => {
+    captureReferralCodeFromSearch(location.search);
+  }, [location.search]);
 
   useEffect(() => {
     if (new URLSearchParams(location.search).get("passwordChanged") === "1") {
@@ -189,16 +198,19 @@ export function AuthPage({ mode }: AuthPageProps) {
 
     try {
       if (isRegister) {
+        const referralCode = getStoredReferralCode();
         const response = (await api.post("/auth/register", {
           name: name.trim(),
           email: email.trim(),
           password,
+          ...(referralCode ? { referral_code: referralCode } : {}),
         })) as AuthResponse;
         if (!response?.access_token) {
           throw new Error(
             "The server did not return an access token. Please try again.",
           );
         }
+        clearStoredReferralCode();
         authenticate(
           response.access_token,
           response.user?.email ?? email.trim(),

@@ -37,6 +37,7 @@ type ProoflyContextValue = {
   authRestoreError: string;
   userEmail: string;
   userName: string;
+  userId: number | null;
   businessStatus: "loading" | "ready" | "empty" | "error";
   businessError: string;
   subscriptionInfo: SubscriptionInfo | null;
@@ -103,6 +104,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
   const [accessToken, setCurrentAccessToken] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState("");
   const [userName, setUserName] = useState("");
+  const [userId, setUserId] = useState<number | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [authRestoreError, setAuthRestoreError] = useState("");
   const [businessStatus, setBusinessStatus] = useState<ProoflyContextValue["businessStatus"]>(
@@ -125,6 +127,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
     setCurrentAccessToken(null);
     setUserEmail("");
     setUserName("");
+    setUserId(null);
     setData(createEmptyData());
     setBusinessStatus("empty");
     setBusinessError("");
@@ -186,6 +189,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
         setCurrentAccessToken(token);
         setUserEmail(user.email);
         setUserName(user.name);
+        setUserId(user.id);
       })
       .catch((error: unknown) => {
         api.setAccessToken(null);
@@ -200,6 +204,21 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
       })
       .finally(() => setIsAuthLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!accessToken || userId !== null) return;
+    let active = true;
+    api
+      .get("/auth/me")
+      .then((response) => {
+        if (!active) return;
+        setUserId(readAuthUser(response).id);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [accessToken, userId]);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -277,6 +296,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
     setCurrentAccessToken(token);
     setUserEmail(email);
     setUserName(name);
+    setUserId(null);
     setData(createEmptyData());
     setBusinessStatus("loading");
     setBusinessError("");
@@ -307,6 +327,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
       authRestoreError,
       userEmail,
       userName,
+      userId,
       businessStatus,
       businessError,
       subscriptionInfo,
@@ -325,7 +346,7 @@ export function ProoflyProvider({ children }: { children: ReactNode }) {
       logoutAll,
       notify,
     }),
-    [data, isAuthenticated, isAuthLoading, authRestoreError, userEmail, userName, businessStatus, businessError, subscriptionInfo, subscriptionStatus, subscriptionError, refreshSubscription, planLimitPrompt, dismissPlanLimitPrompt, upgradeModalOpen, openUpgradeModal, closeUpgradeModal, authenticate, reloadBusiness, clearSession, logout, logoutAll, notify],
+    [data, isAuthenticated, isAuthLoading, authRestoreError, userEmail, userName, userId, businessStatus, businessError, subscriptionInfo, subscriptionStatus, subscriptionError, refreshSubscription, planLimitPrompt, dismissPlanLimitPrompt, upgradeModalOpen, openUpgradeModal, closeUpgradeModal, authenticate, reloadBusiness, clearSession, logout, logoutAll, notify],
   );
 
   return (
