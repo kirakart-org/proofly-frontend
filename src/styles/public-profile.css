@@ -39,7 +39,7 @@
   /* Layout */
   --container: 1160px;
   --gutter: 24px;
-  --section-y: 96px;
+  --section-y: 72px;
   --nav-h: 64px;
 
   /* Preset-controlled tokens */
@@ -506,8 +506,8 @@ html[data-theme="dark"] .pp {
   position: relative;
   overflow: hidden;
   margin-top: calc(var(--nav-h) * -1);
-  padding-top: calc(var(--nav-h) + 56px);
-  padding-bottom: var(--section-y);
+  padding-top: calc(var(--nav-h) + 40px);
+  padding-bottom: 40px;
 }
 .pp-hero-wash {
   position: absolute;
@@ -639,15 +639,19 @@ html[data-theme="dark"] .pp {
 
 /* ----- Sections ----- */
 .pp-section {
-  padding-block: var(--section-y);
+  padding-top: var(--section-y);
+  padding-bottom: 28px;
   background: var(--bg);
+}
+.pp main > .pp-section:last-of-type {
+  padding-bottom: var(--section-y);
 }
 .pp main > .pp-section:nth-of-type(odd) {
   background: var(--surface-2);
 }
 .pp-section-header {
   max-width: 62ch;
-  margin-bottom: 48px;
+  margin-bottom: 28px;
 }
 .pp-section-desc {
   margin-top: 14px;
@@ -685,10 +689,13 @@ html[data-theme="dark"] .pp {
 .pp-about-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 56px;
+  gap: 40px;
   align-items: start;
 }
 .pp-about-grid.no-bio {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pp-about-grid:not(.no-bio) .pp-facts {
   grid-template-columns: minmax(0, 1fr);
 }
 .pp-about-bio {
@@ -1095,7 +1102,7 @@ html[data-theme="dark"] .pp {
 .pp-contact-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 56px;
+  gap: 40px;
   align-items: start;
 }
 .pp-contact-grid.no-details {
@@ -1287,7 +1294,7 @@ html[data-theme="dark"] .pp {
 
 /* ----- Footer ----- */
 .pp-footer {
-  padding-block: 40px;
+  padding-block: 28px;
   border-top: 1px solid var(--border);
   background: var(--bg);
   font-size: 0.875rem;
@@ -1425,7 +1432,7 @@ html[data-theme="dark"] .pp {
 @media (max-width: 719px) {
   .pp {
     --gutter: 16px;
-    --section-y: 64px;
+    --section-y: 56px;
   }
   .pp-hero {
     padding-top: calc(var(--nav-h) + 24px);
