@@ -1,10 +1,12 @@
 import {
-  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
+  Bug,
   Check,
+  Copy,
   Eye,
   FileImage,
+  Lightbulb,
   Mail,
   MessageCircle,
   MoreHorizontal,
@@ -12,15 +14,15 @@ import {
   Pencil,
   Plus,
   Search,
+  Share2,
   ShieldCheck,
   Sparkles,
   Star,
   Trash2,
-  TrendingUp,
   Upload,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
@@ -33,7 +35,10 @@ import {
   normalizeCurrencyCode,
   SUPPORTED_CURRENCIES,
 } from "../../lib/currency";
+import { getSubscriptionPresentation } from "../../lib/subscription";
 import { ProfilePage, SessionsPage } from "./account-pages";
+import { SetupFeedbackPrompt, useFeedback } from "./feedback-provider";
+import { OverviewReferralCard, ReferralsPage } from "./referrals-page";
 import {
   createEmptyBusiness,
   isBusinessApiProfile,
@@ -45,6 +50,7 @@ import type { Business, Offering, Project, Testimonial } from "../../types";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { ThemeToggle } from "../ui/theme-toggle";
 import {
   Dialog,
   DialogContent,
@@ -56,7 +62,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { Skeleton } from "../ui/skeleton";
 
-type WorkspaceSection = "overview" | "business" | "offerings" | "portfolio" | "testimonials" | "enquiries" | "settings" | "profile" | "sessions";
+type WorkspaceSection = "overview" | "business" | "offerings" | "portfolio" | "testimonials" | "enquiries" | "referrals" | "settings" | "help" | "profile" | "sessions";
 
 type DashboardSummary = {
   business_name: string;
@@ -426,6 +432,7 @@ export function WorkspacePage({ section: sectionProp }: { section?: WorkspaceSec
   const { businessStatus, businessError, reloadBusiness } = useProofly();
   if (section === "profile") return <ProfilePage />;
   if (section === "sessions") return <SessionsPage />;
+  if (section === "help") return <HelpPage />;
   if (businessStatus === "loading") return <OverviewSkeleton />;
   if (businessStatus === "error") {
     return (
@@ -444,6 +451,7 @@ export function WorkspacePage({ section: sectionProp }: { section?: WorkspaceSec
     case "portfolio": return <PortfolioPage />;
     case "testimonials": return <TestimonialsPage />;
     case "enquiries": return <EnquiriesPage />;
+    case "referrals": return <ReferralsPage />;
     case "settings": return <SettingsPage />;
     default: return <OverviewPage />;
   }
@@ -462,8 +470,41 @@ function PageHeading({ eyebrow, title, description, action }: { eyebrow: string;
   );
 }
 
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 17) return "Good afternoon";
+  if (hour >= 17 && hour < 22) return "Good evening";
+  return "Welcome back";
+}
+
+function getFirstName(userName: string, userEmail: string) {
+  const fromName = userName.trim().split(/\s+/).filter(Boolean)[0];
+  if (fromName) return fromName;
+  const fromEmail = userEmail.split("@")[0]?.trim();
+  if (fromEmail) return fromEmail;
+  return "there";
+}
+
+async function copyTextToClipboard(value: string) {
+  if (!navigator.clipboard?.writeText) {
+    throw new Error("Clipboard access is unavailable in this browser.");
+  }
+  await navigator.clipboard.writeText(value);
+}
+
 function OverviewPage() {
-  const { data, setData, clearSession } = useProofly();
+  const {
+    data,
+    setData,
+    clearSession,
+    notify,
+    userName,
+    userEmail,
+    subscriptionInfo,
+    subscriptionStatus,
+    openUpgradeModal,
+  } = useProofly();
   const navigate = useNavigate();
   const businessId = data.business.id;
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
@@ -473,6 +514,9 @@ function OverviewPage() {
   const [recentStatus, setRecentStatus] = useState<"loading" | "ready" | "error" | "missing">("loading");
   const [recentError, setRecentError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+  const [copiedPageLink, setCopiedPageLink] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -549,6 +593,37 @@ function OverviewPage() {
     };
   }, [businessId, clearSession, navigate, retryCount, setData]);
 
+  useEffect(() => {
+    if (!shareOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!shareMenuRef.current?.contains(event.target as Node)) {
+        setShareOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [shareOpen]);
+
+  const pageUrl = dashboard ? getPublicProfileUrl(dashboard.username) : "";
+  const planPresentation = subscriptionInfo
+    ? getSubscriptionPresentation(subscriptionInfo)
+    : null;
+
+  const copyPageLink = async () => {
+    if (!pageUrl) {
+      notify("Your public page URL is not ready yet.", "error");
+      return;
+    }
+    try {
+      await copyTextToClipboard(pageUrl);
+      setCopiedPageLink(true);
+      notify("Link copied");
+      window.setTimeout(() => setCopiedPageLink(false), 1800);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not copy your page link.", "error");
+    }
+  };
+
   if (dashboardStatus !== "ready" || !dashboard) {
     if (dashboardStatus === "loading") return <OverviewSkeleton />;
     const stateMessage =
@@ -567,7 +642,7 @@ function OverviewPage() {
         />
         <div className="dashboard-state" role={dashboardStatus === "error" ? "alert" : "status"}>
           <p>{stateMessage}</p>
-          {dashboardStatus === "empty" && <Button asChild variant="outline"><Link to="/app/business">Set up your business</Link></Button>}
+          {dashboardStatus === "empty" && <Button asChild variant="accent"><Link to="/app/business">Set up your business</Link></Button>}
           {dashboardStatus === "error" && (
             <Button variant="outline" onClick={() => setRetryCount((count) => count + 1)}>
               Try again
@@ -578,110 +653,378 @@ function OverviewPage() {
     );
   }
 
+  const firstName = getFirstName(userName, userEmail);
+  const greeting = getTimeGreeting();
   const tasks = [
     { title: "Complete your business profile", detail: `Set up ${dashboard.business_name}.`, done: Boolean(dashboard.business_name), to: "/app/business" },
     { title: "Add products to your page", detail: `${dashboard.total_products} product${dashboard.total_products === 1 ? "" : "s"} on your page.`, done: dashboard.total_products > 0, to: "/app/offerings" },
-    { title: "Showcase your best work", detail: `${dashboard.total_portfolio} project${dashboard.total_portfolio === 1 ? "" : "s"} in your portfolio.`, done: dashboard.total_portfolio > 0, to: "/app/portfolio" },
-    { title: "Add a little social proof", detail: `${dashboard.total_testimonials} client review${dashboard.total_testimonials === 1 ? "" : "s"} featured.`, done: dashboard.total_testimonials > 0, to: "/app/testimonials" },
+    { title: "Showcase your best work", detail: `${dashboard.total_portfolio} portfolio item${dashboard.total_portfolio === 1 ? "" : "s"}.`, done: dashboard.total_portfolio > 0, to: "/app/portfolio" },
+    { title: "Add a little social proof", detail: `${dashboard.total_testimonials} testimonial${dashboard.total_testimonials === 1 ? "" : "s"} featured.`, done: dashboard.total_testimonials > 0, to: "/app/testimonials" },
   ];
-  const progress = Math.round((tasks.filter((task) => task.done).length / tasks.length) * 100);
+  const completedCount = tasks.filter((task) => task.done).length;
+  const progress = Math.round((completedCount / tasks.length) * 100);
+  const nextTask = tasks.find((task) => !task.done);
+  const allDone = completedCount === tasks.length;
+  const stats = [
+    {
+      label: "Page views",
+      value: dashboard.total_page_views,
+      note: "Total views",
+      emptyCta: null,
+      to: "/app/business",
+      icon: <Eye />,
+    },
+    {
+      label: "Portfolio items",
+      value: dashboard.total_portfolio,
+      note: "On your page",
+      emptyCta: "Add your first project +",
+      to: "/app/portfolio",
+      icon: <FileImage />,
+    },
+    {
+      label: "Products",
+      value: dashboard.total_products,
+      note: "On your page",
+      emptyCta: "Add your first offering +",
+      to: "/app/offerings",
+      icon: <PackageOpen />,
+    },
+    {
+      label: "Testimonials collected",
+      value: dashboard.total_testimonials,
+      note: "Social proof",
+      emptyCta: "Collect your first review +",
+      to: "/app/testimonials",
+      icon: <Star />,
+    },
+    {
+      label: "Enquiries",
+      value: dashboard.total_enquiries,
+      note: "Total enquiries",
+      emptyCta: null,
+      to: "/app/enquiries",
+      icon: <Users />,
+    },
+  ];
 
   return (
-    <div className="page-stack">
-      <PageHeading
-        eyebrow="YOUR WORKSPACE"
-        title={`Good morning, ${dashboard.business_name}.`}
-        description={`A little snapshot of ${dashboard.business_name}, and what’s coming your way.`}
-        action={<Button asChild><Link to="/app/business"><Pencil size={15} /> Edit your page</Link></Button>}
-      />
-      <section className="metric-grid overview-metric-grid">
-        <Metric label="Page views" value={dashboard.total_page_views.toLocaleString()} note="Total views" icon={<Eye />} positive />
-        <Metric label="Portfolio" value={String(dashboard.total_portfolio)} note="Projects" icon={<FileImage />} />
-        <Metric label="Products" value={String(dashboard.total_products)} note="On your page" icon={<PackageOpen />} />
-        <Metric label="Testimonials" value={String(dashboard.total_testimonials)} note="Client reviews" icon={<Star />} />
-        <Metric label="Enquiries" value={String(dashboard.total_enquiries)} note="Total enquiries" icon={<Users />} positive />
+    <div className="page-stack overview-page">
+      <header className="overview-greeting">
+        <div className="page-eyebrow">YOUR WORKSPACE</div>
+        <h1 className="type-display">{greeting}, {firstName}.</h1>
+        <p className="overview-business-subtitle">{dashboard.business_name}</p>
+        <p className="overview-greeting-copy">
+          A little snapshot of your page, and what’s coming your way.
+        </p>
+      </header>
+
+      <section className="metric-grid overview-metric-grid" aria-label="Dashboard metrics">
+        {stats.map((stat) => (
+          <StatCard key={stat.label} {...stat} />
+        ))}
       </section>
 
-      <div className="overview-grid">
-        <Card className="setup-card">
-          <CardHeader className="setup-header">
-            <div><CardTitle>Make your page feel like you</CardTitle><p>Four simple steps to help good-fit clients find you.</p></div>
-            <Badge>{progress}% complete</Badge>
-          </CardHeader>
-          <CardContent>
-            <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
-            <div className="checklist">
-              {tasks.map((task) => (
-                <button className="checklist-item" type="button" key={task.title} onClick={() => navigate(task.to)}>
-                  <span className={`check-circle ${task.done ? "is-done" : ""}`}>{task.done && <Check size={14} />}</span>
-                  <span className="checklist-copy"><strong>{task.title}</strong><small>{task.detail}</small></span>
-                  <ArrowRight size={16} />
-                </button>
-              ))}
+      <div className="overview-layout">
+        <div className="overview-primary">
+          {allDone ? (
+            <div className="overview-complete-banner" role="status">
+              <Check size={16} />
+              <span>You’re all set — your page has the essentials in place.</span>
             </div>
-          </CardContent>
-        </Card>
-        <div className="overview-side">
-          <Card className="published-card">
-            <CardHeader className="published-head">
-              <div><CardTitle>Your page</CardTitle><p>One link. All the good stuff.</p></div>
-              <span className={`publish-badge ${dashboard.is_published ? "" : "is-draft"}`}><i />{dashboard.is_published ? "Published" : "Draft"}</span>
-            </CardHeader>
-            <CardContent>
-              <div className="published-url">{getPublicProfileUrl(dashboard.username)}</div>
-              <div className="published-actions">
-                <Button asChild variant="outline" size="sm"><a href={`${getPublicProfileUrl(dashboard.username)}?preview=1`} target="_blank" rel="noreferrer"><Eye size={14} /> Preview page</a></Button>
-                <Button asChild variant="secondary" size="sm"><Link to="/app/business"><Pencil size={14} /> Edit</Link></Button>
-              </div>
-            </CardContent>
-          </Card>
+          ) : (
+            <Card className="setup-card">
+              <CardHeader className="setup-header">
+                <div>
+                  <CardTitle className="overview-card-title">Make your page feel like you</CardTitle>
+                  <p>Four simple steps to help good-fit clients find you.</p>
+                </div>
+                <Badge>
+                  {completedCount} of {tasks.length} complete · {progress}%
+                </Badge>
+              </CardHeader>
+              <CardContent>
+                <div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+                  <span style={{ width: `${progress}%` }} />
+                </div>
+                <div className="checklist">
+                  {tasks.map((task) => {
+                    const isNext = nextTask?.title === task.title;
+                    return (
+                      <button
+                        className={`checklist-item ${task.done ? "is-complete" : ""} ${isNext ? "is-next" : ""}`}
+                        type="button"
+                        key={task.title}
+                        onClick={() => navigate(task.to)}
+                      >
+                        <span className={`check-circle ${task.done ? "is-done" : ""}`}>
+                          {task.done && <Check size={14} />}
+                        </span>
+                        <span className="checklist-copy">
+                          <strong>{task.title}</strong>
+                          <small>{task.detail}</small>
+                        </span>
+                        {isNext ? (
+                          <span className="checklist-start">Start</span>
+                        ) : (
+                          <ArrowRight size={16} />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          <SetupFeedbackPrompt visible={Boolean(dashboard.is_published) || allDone} />
+
           <Card className="recent-card">
-            <CardHeader className="recent-head"><CardTitle>Recent enquiries</CardTitle><Link to="/app/enquiries">See all <ArrowUpRight size={14} /></Link></CardHeader>
+            <CardHeader className="recent-head">
+              <CardTitle className="overview-card-title">Recent enquiries</CardTitle>
+              <Link to="/app/enquiries">
+                See all <ArrowUpRight size={14} />
+              </Link>
+            </CardHeader>
             <CardContent className="recent-list">
               {recentStatus === "loading" && <RecentEnquiriesSkeleton />}
-              {recentStatus === "error" && <div className="recent-loading-error" role="alert">{recentError}<Button variant="outline" size="sm" onClick={() => setRetryCount((count) => count + 1)}>Retry</Button></div>}
+              {recentStatus === "error" && (
+                <div className="recent-loading-error" role="alert">
+                  {recentError}
+                  <Button variant="outline" size="sm" onClick={() => setRetryCount((count) => count + 1)}>
+                    Retry
+                  </Button>
+                </div>
+              )}
               {recentEnquiries.map((lead) => (
                 <div className="recent-lead" key={lead.id}>
-                  <span className="lead-avatar">{lead.name.split(" ").map((word) => word[0]).slice(0, 2).join("")}</span>
-                  <span className="recent-lead-copy"><strong>{lead.name}</strong><small>{lead.email}</small></span>
-                  <Badge className={`lead-status ${lead.status}`}>{`${lead.status[0].toUpperCase()}${lead.status.slice(1)}`}</Badge>
+                  <span className="lead-avatar">
+                    {lead.name
+                      .split(" ")
+                      .map((word) => word[0])
+                      .slice(0, 2)
+                      .join("")}
+                  </span>
+                  <span className="recent-lead-copy">
+                    <strong>{lead.name}</strong>
+                    <small>{lead.email}</small>
+                  </span>
+                  <Badge className={`lead-status ${lead.status}`}>
+                    {`${lead.status[0].toUpperCase()}${lead.status.slice(1)}`}
+                  </Badge>
                 </div>
               ))}
-              {recentStatus === "ready" && recentEnquiries.length === 0 && <p className="muted-copy">New enquiries will show up here.</p>}
+              {recentStatus === "ready" && recentEnquiries.length === 0 && (
+                <div className="overview-empty-state">
+                  <MessageCircle size={18} />
+                  <p>No enquiries yet. Share your link to start getting leads.</p>
+                  <Button type="button" variant="outline" onClick={() => void copyPageLink()}>
+                    <Copy size={14} /> {copiedPageLink ? "Copied!" : "Copy link"}
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
+
+        <div className="overview-secondary">
+          <Card className="published-card">
+            <CardHeader className="published-head">
+              <div>
+                <CardTitle className="overview-card-title">Your page</CardTitle>
+                <p>One link. All the good stuff.</p>
+              </div>
+              <span className={`publish-badge ${dashboard.is_published ? "" : "is-draft"}`}>
+                <i />
+                {dashboard.is_published ? "Published" : "Draft"}
+              </span>
+            </CardHeader>
+            <CardContent>
+              <div className="published-url-row">
+                <div className="published-url" title={pageUrl}>
+                  {pageUrl}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="published-copy-button"
+                  aria-label="Copy page link"
+                  onClick={() => void copyPageLink()}
+                >
+                  <Copy size={14} />
+                  {copiedPageLink ? "Copied" : "Copy"}
+                </Button>
+              </div>
+              <div className="published-preview-thumb" aria-hidden="true">
+                <span className="status-dot" />
+                <strong>{dashboard.business_name}</strong>
+                <small>Live preview</small>
+              </div>
+              <div className="published-actions">
+                <Button asChild variant="outline">
+                  <a href={`${pageUrl}?preview=1`} target="_blank" rel="noreferrer">
+                    <Eye size={14} /> Preview
+                  </a>
+                </Button>
+                <div className="share-menu-wrap" ref={shareMenuRef}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-expanded={shareOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setShareOpen((open) => !open)}
+                  >
+                    <Share2 size={14} /> Share
+                  </Button>
+                  {shareOpen && (
+                    <div className="share-menu" role="menu">
+                      <a
+                        role="menuitem"
+                        href={`https://wa.me/?text=${encodeURIComponent(`Check out my page: ${pageUrl}`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setShareOpen(false)}
+                      >
+                        WhatsApp
+                      </a>
+                      <a
+                        role="menuitem"
+                        href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(pageUrl)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setShareOpen(false)}
+                      >
+                        LinkedIn
+                      </a>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShareOpen(false);
+                          void copyPageLink();
+                        }}
+                      >
+                        Copy link
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <Button asChild variant="accent">
+                  <Link to="/app/business">
+                    <Pencil size={14} /> Edit page
+                  </Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {subscriptionStatus === "ready" && planPresentation && (
+            <div className="overview-plan-banner">
+              <div>
+                <span className="account-plan-badge">{planPresentation.label}</span>
+                <p>Your current workspace plan.</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={openUpgradeModal}>
+                Manage plan
+              </Button>
+            </div>
+          )}
+
+          <OverviewReferralCard />
+        </div>
       </div>
-      <div className="overview-note"><Sparkles size={15} /><span><b>A small reminder:</b> the best page is the one that sounds like you. Keep it simple, specific, and real.</span><ArrowDownRight size={17} /></div>
     </div>
   );
 }
 
-function Metric({ label, value, note, icon, positive }: { label: string; value: string; note: string; icon: ReactNode; positive?: boolean }) {
+function StatCard({
+  label,
+  value,
+  note,
+  emptyCta,
+  to,
+  icon,
+}: {
+  label: string;
+  value: number;
+  note: string;
+  emptyCta: string | null;
+  to: string;
+  icon: ReactNode;
+}) {
   return (
-    <Card className="metric-card">
-      <div className="metric-top"><span>{label}</span><span className="metric-icon">{icon}</span></div>
-      <div className="metric-value">{value}</div>
-      <div className={`metric-note ${positive ? "positive" : ""}`}>{positive && <TrendingUp size={13} />}{note}</div>
-    </Card>
+    <Link to={to} className="metric-card-link">
+      <Card className="metric-card">
+        <div className="metric-top">
+          <span>{label}</span>
+          <span className="metric-icon">{icon}</span>
+        </div>
+        <div className="metric-value tabular-nums">{value.toLocaleString()}</div>
+        <div className="metric-note">
+          {value === 0 && emptyCta ? emptyCta : note}
+        </div>
+      </Card>
+    </Link>
   );
 }
 
 function OverviewSkeleton() {
   return (
-    <div className="page-stack" role="status" aria-label="Loading dashboard">
-      <div className="page-heading skeleton-heading">
-        <div><Skeleton className="skeleton-eyebrow" /><Skeleton className="skeleton-heading-title" /><Skeleton className="skeleton-heading-copy" /></div>
-        <Skeleton className="skeleton-heading-action" />
+    <div className="page-stack overview-page" role="status" aria-label="Loading dashboard">
+      <div className="overview-greeting">
+        <Skeleton className="skeleton-eyebrow" />
+        <Skeleton className="skeleton-heading-title" />
+        <Skeleton className="skeleton-heading-copy" />
       </div>
       <section className="metric-grid overview-metric-grid">
-        {Array.from({ length: 5 }, (_, index) => <Card className="metric-card" key={index}><Skeleton className="skeleton-metric-label" /><Skeleton className="skeleton-metric-number" /><Skeleton className="skeleton-metric-note" /></Card>)}
+        {Array.from({ length: 5 }, (_, index) => (
+          <Card className="metric-card" key={index}>
+            <Skeleton className="skeleton-metric-label" />
+            <Skeleton className="skeleton-metric-number" />
+            <Skeleton className="skeleton-metric-note" />
+          </Card>
+        ))}
       </section>
-      <div className="overview-grid">
-        <Card className="setup-card overview-skeleton-setup"><CardContent><Skeleton className="skeleton-card-title" /><Skeleton className="skeleton-card-copy" /><Skeleton className="skeleton-progress" />{Array.from({ length: 4 }, (_, index) => <div className="skeleton-checklist-row" key={index}><Skeleton className="skeleton-check" /><span><Skeleton className="skeleton-line" /><Skeleton className="skeleton-line skeleton-line-short" /></span></div>)}</CardContent></Card>
-        <div className="overview-side">
-          <Card className="published-card"><CardContent><Skeleton className="skeleton-card-title" /><Skeleton className="skeleton-card-copy" /><Skeleton className="skeleton-published-url" /><Skeleton className="skeleton-published-actions" /></CardContent></Card>
-          <Card className="recent-card"><CardContent><Skeleton className="skeleton-card-title" /><RecentEnquiriesSkeleton /></CardContent></Card>
+      <div className="overview-layout">
+        <div className="overview-primary">
+          <Card className="setup-card overview-skeleton-setup">
+            <CardContent>
+              <Skeleton className="skeleton-card-title" />
+              <Skeleton className="skeleton-card-copy" />
+              <Skeleton className="skeleton-progress" />
+              {Array.from({ length: 4 }, (_, index) => (
+                <div className="skeleton-checklist-row" key={index}>
+                  <Skeleton className="skeleton-check" />
+                  <span>
+                    <Skeleton className="skeleton-line" />
+                    <Skeleton className="skeleton-line skeleton-line-short" />
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          <Card className="recent-card">
+            <CardContent>
+              <Skeleton className="skeleton-card-title" />
+              <RecentEnquiriesSkeleton />
+            </CardContent>
+          </Card>
+        </div>
+        <div className="overview-secondary">
+          <Card className="published-card">
+            <CardContent>
+              <Skeleton className="skeleton-card-title" />
+              <Skeleton className="skeleton-published-url" />
+              <Skeleton className="skeleton-published-actions" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent>
+              <Skeleton className="skeleton-card-title" />
+              <Skeleton className="skeleton-progress" />
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>
@@ -689,7 +1032,20 @@ function OverviewSkeleton() {
 }
 
 function RecentEnquiriesSkeleton() {
-  return <div className="recent-skeleton-list">{Array.from({ length: 3 }, (_, index) => <div className="recent-skeleton-row" key={index}><Skeleton className="skeleton-avatar" /><span><Skeleton className="skeleton-line" /><Skeleton className="skeleton-line skeleton-line-short" /></span><Skeleton className="skeleton-status" /></div>)}</div>;
+  return (
+    <div className="recent-skeleton-list">
+      {Array.from({ length: 3 }, (_, index) => (
+        <div className="recent-skeleton-row" key={index}>
+          <Skeleton className="skeleton-avatar" />
+          <span>
+            <Skeleton className="skeleton-line" />
+            <Skeleton className="skeleton-line skeleton-line-short" />
+          </span>
+          <Skeleton className="skeleton-status" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function BusinessEditor() {
@@ -1940,6 +2296,34 @@ function EnquiriesPage() {
   );
 }
 
+function HelpPage() {
+  const { open } = useFeedback();
+  return (
+    <div className="page-stack">
+      <PageHeading
+        eyebrow="SUPPORT"
+        title="Help & support"
+        description="Tell us what broke, or what you’d like to see next."
+      />
+      <Card className="settings-card">
+        <CardHeader>
+          <CardTitle>Send feedback</CardTitle>
+          <p>A bug report and a feature idea both land with the team.</p>
+        </CardHeader>
+        <CardContent className="help-support-actions">
+          <Button type="button" variant="accent" onClick={() => open({ category: "bug_report", source: "help" })}>
+            <Bug size={16} /> Report a bug
+          </Button>
+          <Button type="button" variant="outline" onClick={() => open({ category: "feature_request", source: "help" })}>
+            <Lightbulb size={16} /> Request a feature
+          </Button>
+          <a className="help-support-mail" href="mailto:hello@proofly.page">Email hello@proofly.page</a>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function SettingsPage() {
   const { data, setData, notify, userEmail } = useProofly();
   const updateSetting = (key: keyof typeof data.settings, value: boolean) => {
@@ -1956,6 +2340,13 @@ function SettingsPage() {
           <div className="account-page-links">
             <Link to="/app/profile">Profile and password</Link>
             <Link to="/app/sessions">Active sessions</Link>
+          </div>
+          <div className="setting-row theme-setting-row">
+            <div>
+              <strong>Appearance</strong>
+              <small>Switch between light and dark dashboard themes.</small>
+            </div>
+            <ThemeToggle className="theme-toggle-labeled" showLabel />
           </div>
           <SettingToggle title="Enquiry email alerts" description="Get a note when a new client reaches out." checked={data.settings.emailAlerts} onChange={(value) => updateSetting("emailAlerts", value)} />
           <SettingToggle title="Search engine visibility" description="Allow search engines to index your public page." checked={data.settings.searchIndexing} onChange={(value) => updateSetting("searchIndexing", value)} />
