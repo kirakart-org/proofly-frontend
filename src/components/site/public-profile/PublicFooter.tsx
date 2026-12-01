@@ -21,7 +21,7 @@ export function PublicFooter({ business }: { business: Business }) {
         <p className="pp-footer-meta">
           © {new Date().getFullYear()} {business.name}
           <span aria-hidden="true"> · </span>
-          <a href="https://prooflynk.app" target="_blank" rel="noopener noreferrer">Powered by Proofly</a>
+          <a href="https://prooflynk.app" target="_blank" rel="noopener noreferrer">Powered by Prooflynk</a>
         </p>
       </div>
     </footer>
