@@ -13,16 +13,16 @@ export function DialogContent({
 }: DialogPrimitive.DialogContentProps & { children: ReactNode }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#202124]/45 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--foreground)_35%,transparent)] backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-6 shadow-2xl focus:outline-none",
+          "fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] focus:outline-none",
           className,
         )}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-2 text-[var(--app-muted)] transition hover:bg-[var(--app-primary-soft)] hover:text-[var(--app-primary-hover)]" aria-label="Close">
+        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-2 text-[var(--foreground-muted)] transition hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]" aria-label="Close">
           <X size={17} />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
@@ -35,9 +35,9 @@ export function DialogHeader({ className, ...props }: HTMLAttributes<HTMLDivElem
 }
 
 export function DialogTitle({ className, ...props }: DialogPrimitive.DialogTitleProps) {
-  return <DialogPrimitive.Title className={cn("text-xl font-semibold tracking-tight text-[var(--app-text)]", className)} {...props} />;
+  return <DialogPrimitive.Title className={cn("type-section-title text-[var(--foreground)]", className)} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: DialogPrimitive.DialogDescriptionProps) {
-  return <DialogPrimitive.Description className={cn("text-sm leading-6 text-[var(--app-muted)]", className)} {...props} />;
+  return <DialogPrimitive.Description className={cn("text-sm leading-6 text-[var(--foreground-secondary)]", className)} {...props} />;
 }

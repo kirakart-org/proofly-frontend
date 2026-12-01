@@ -236,7 +236,7 @@ export function PlanLimitUpgradeDialog() {
                     </ul>
                     <Button
                       className="plan-limit-plan-button"
-                      variant={isRecommended ? "default" : "outline"}
+                      variant={isRecommended ? "accent" : "outline"}
                       disabled={pendingPlan !== null || notice?.type === "pending"}
                       onClick={() => void handlePlanSelect(plan.code, plan.name)}
                     >

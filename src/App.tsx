@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ProoflyProvider, useProofly } from "./hooks/use-proofly";
+import { ThemeProvider } from "./hooks/use-theme";
 import { DashboardLayout } from "./components/site/dashboard-layout";
 import { WorkspacePage } from "./components/site/workspace-page";
 import { PublicProfilePage } from "./components/site/public-profile-page";
@@ -69,12 +70,18 @@ function AppRoutes() {
 export default function App() {
   const subdomainUsername = getSubdomainUsername(window.location.hostname);
   if (subdomainUsername)
-    return <PublicProfilePage username={subdomainUsername} />;
+    return (
+      <ThemeProvider>
+        <PublicProfilePage username={subdomainUsername} />
+      </ThemeProvider>
+    );
   const app = (
-    <ProoflyProvider>
-      <PlanLimitUpgradeDialog />
-      <AppRoutes />
-    </ProoflyProvider>
+    <ThemeProvider>
+      <ProoflyProvider>
+        <PlanLimitUpgradeDialog />
+        <AppRoutes />
+      </ProoflyProvider>
+    </ThemeProvider>
   );
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
   return googleClientId ? (
