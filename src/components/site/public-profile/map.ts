@@ -5,6 +5,7 @@ import type {
   PublicPageResponse,
   PublicPortfolioRecord,
   PublicProductRecord,
+  PublicServiceRecord,
   PublicTestimonialRecord,
 } from "./types";
 
@@ -81,6 +82,35 @@ export function isPublicProductRecord(value: unknown): value is PublicProductRec
   );
 }
 
+function isPublicServicePrice(value: unknown): value is number | string {
+  if (typeof value === "number") return Number.isFinite(value) && value >= 0;
+  if (typeof value === "string" && value.trim()) {
+    const price = Number(value);
+    return Number.isFinite(price) && price >= 0;
+  }
+  return false;
+}
+
+export function isPublicServiceRecord(value: unknown): value is PublicServiceRecord {
+  if (typeof value !== "object" || value === null) return false;
+  const service = value as Record<string, unknown>;
+  return (
+    typeof service.id === "number" &&
+    Number.isSafeInteger(service.id) &&
+    service.id > 0 &&
+    typeof service.business_id === "number" &&
+    Number.isSafeInteger(service.business_id) &&
+    service.business_id > 0 &&
+    (service.type === "service" || service.type === "product") &&
+    typeof service.name === "string" &&
+    (service.description === null || typeof service.description === "string") &&
+    isPublicServicePrice(service.price) &&
+    isCurrencyCode(service.currency) &&
+    (service.image_url === null || typeof service.image_url === "string") &&
+    typeof service.is_visible === "boolean"
+  );
+}
+
 export function isPublicTestimonialRecord(value: unknown): value is PublicTestimonialRecord {
   if (typeof value !== "object" || value === null) return false;
   const testimonial = value as Record<string, unknown>;
@@ -105,12 +135,16 @@ export function isPublicTestimonialRecord(value: unknown): value is PublicTestim
 export function isPublicPageResponse(value: unknown): value is PublicPageResponse {
   if (typeof value !== "object" || value === null) return false;
   const page = value as Record<string, unknown>;
+  const servicesOk =
+    page.services === undefined ||
+    (Array.isArray(page.services) && page.services.every(isPublicServiceRecord));
   return (
     isPublicBusinessRecord(page.business) &&
     Array.isArray(page.portfolio) &&
     page.portfolio.every(isPublicPortfolioRecord) &&
     Array.isArray(page.products) &&
     page.products.every(isPublicProductRecord) &&
+    servicesOk &&
     Array.isArray(page.testimonials) &&
     page.testimonials.every(isPublicTestimonialRecord)
   );
@@ -147,20 +181,35 @@ export function toPublicPageContent(response: PublicPageResponse): PublicPageCon
         projectUrl: project.project_url ?? "",
         isVisible: project.is_visible,
       })),
-    offerings: response.products
-      .filter((product) => product.is_visible && product.business_id === business.id)
-      .map((product) => ({
-        id: String(product.id),
-        type: product.type ?? "Product",
-        title: product.name,
-        description: product.description ?? "",
-        price: product.price === null ? "" : String(product.price),
-        currency: normalizeCurrencyCode(product.currency),
-        image: product.image_url ?? "",
-        category: product.category ?? "",
-        contactUrl: product.contact_url ?? "",
-        isVisible: product.is_visible,
-      })),
+    offerings: [
+      ...(response.services ?? [])
+        .filter((service) => service.is_visible && service.business_id === business.id)
+        .map((service) => ({
+          id: `service-${service.id}`,
+          type: "Service" as const,
+          title: service.name,
+          description: service.description ?? "",
+          price: String(service.price),
+          currency: normalizeCurrencyCode(service.currency),
+          image: service.image_url ?? "",
+          isVisible: service.is_visible,
+          source: "service" as const,
+        })),
+      ...response.products
+        .filter((product) => product.is_visible && product.business_id === business.id)
+        .map((product) => ({
+          id: String(product.id),
+          type: product.type ?? ("Product" as const),
+          title: product.name,
+          description: product.description ?? "",
+          price: product.price === null ? "" : String(product.price),
+          currency: normalizeCurrencyCode(product.currency),
+          image: product.image_url ?? "",
+          category: product.category ?? "",
+          contactUrl: product.contact_url ?? "",
+          isVisible: product.is_visible,
+        })),
+    ],
     testimonials: response.testimonials
       .filter((testimonial) => testimonial.is_visible && testimonial.business_id === business.id)
       .map((testimonial) => ({
