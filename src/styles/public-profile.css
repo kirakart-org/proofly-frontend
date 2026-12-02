@@ -522,11 +522,12 @@ html[data-theme="dark"] .pp {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  align-items: center;
-  gap: 56px;
+  align-items: start;
+  gap: 40px;
 }
 .pp-hero-copy {
   min-width: 0;
+  padding-top: 8px;
 }
 .pp-hero-copy h1 {
   overflow-wrap: anywhere;
@@ -570,8 +571,8 @@ html[data-theme="dark"] .pp {
 }
 .pp-hero-visual {
   position: relative;
-  aspect-ratio: 5 / 4;
-  min-height: 280px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
