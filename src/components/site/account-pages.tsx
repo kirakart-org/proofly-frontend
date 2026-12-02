@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, LogOut } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
@@ -21,7 +22,8 @@ function isActiveSession(value: unknown): value is ActiveSession {
   return (
     typeof session.id === "string" &&
     typeof session.created_at === "string" &&
-    (typeof session.last_used_at === "string" || session.last_used_at === null) &&
+    (typeof session.last_used_at === "string" ||
+      session.last_used_at === null) &&
     typeof session.expires_at === "string" &&
     (typeof session.user_agent === "string" || session.user_agent === null) &&
     (typeof session.ip_address === "string" || session.ip_address === null)
@@ -49,8 +51,14 @@ export function ProfilePage() {
       setErrorMessage("Enter your current password.");
       return;
     }
-    if (newPassword.length < 8 || newPassword.length > 128 || !newPassword.trim()) {
-      setErrorMessage("Your new password must be between 8 and 128 characters.");
+    if (
+      newPassword.length < 8 ||
+      newPassword.length > 128 ||
+      !newPassword.trim()
+    ) {
+      setErrorMessage(
+        "Your new password must be between 8 and 128 characters.",
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -66,9 +74,10 @@ export function ProfilePage() {
       });
       navigate("/login?passwordChanged=1", { replace: true });
     } catch (error) {
-      const message = error instanceof Error
-        ? error.message
-        : "Unable to change your password. Please try again.";
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to change your password. Please try again.";
       setErrorMessage(message);
       notify(message, "error");
     } finally {
@@ -77,19 +86,32 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="page-stack">
-      <PageHeading eyebrow="YOUR ACCOUNT" title="Profile" description="Manage your account details and password." />
+    <div className="page-stack account-page">
+      <PageHeading
+        eyebrow="YOUR ACCOUNT"
+        title="Profile"
+        description="Manage your account details and password."
+      />
       <Card className="settings-card">
         <CardHeader>
           <CardTitle>Profile details</CardTitle>
-          <p>Your Proofly account information.</p>
+          <p>Your Prooflynk account information.</p>
         </CardHeader>
         <CardContent>
           <div className="setting-row">
-            <div className="setting-avatar">{userName.slice(0, 2).toUpperCase() || "A"}</div>
-            <div><strong>{userName || "Proofly member"}</strong><small>{userEmail}</small></div>
+            <div className="setting-avatar">
+              {userName.slice(0, 2).toUpperCase() || "A"}
+            </div>
+            <div>
+              <strong>{userName || "Prooflynk member"}</strong>
+              <small>{userEmail}</small>
+            </div>
           </div>
-          <p className="account-page-links"><Link to="/app/sessions">Manage active sessions</Link></p>
+          <div className="account-page-links">
+            <p>
+              <Link to="/app/sessions">Manage active sessions</Link>
+            </p>
+          </div>
         </CardContent>
       </Card>
       <Card className="settings-card">
@@ -98,24 +120,60 @@ export function ProfilePage() {
           <p>You will need to sign in again after changing your password.</p>
         </CardHeader>
         <CardContent>
-          <form className="account-password-form" onSubmit={handleChangePassword} noValidate>
+          <form
+            className="account-password-form"
+            onSubmit={handleChangePassword}
+            noValidate
+          >
             <label className="form-field">
               <span>Current password</span>
-              <Input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} maxLength={128} required />
+              <Input
+                type="password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                maxLength={128}
+                required
+              />
             </label>
             <label className="form-field">
               <span>New password</span>
-              <Input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} maxLength={128} required />
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                minLength={8}
+                maxLength={128}
+                required
+              />
             </label>
             <label className="form-field">
               <span>Confirm new password</span>
-              <Input type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} maxLength={128} required />
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                maxLength={128}
+                required
+              />
             </label>
-            {errorMessage && <p className="auth-message auth-error" role="alert">{errorMessage}</p>}
-            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Updating..." : "Change password"}</Button>
+            {errorMessage && (
+              <p className="auth-message auth-error" role="alert">
+                {errorMessage}
+              </p>
+            )}
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Updating..." : "Change password"}
+            </Button>
           </form>
         </CardContent>
       </Card>
+      <Link className="account-back-link" to="/app/settings">
+        <ArrowLeft aria-hidden="true" size={17} />
+        Back to Settings
+      </Link>
     </div>
   );
 }
@@ -124,7 +182,9 @@ export function SessionsPage() {
   const { logoutAll, notify } = useProofly();
   const navigate = useNavigate();
   const [sessions, setSessions] = useState<ActiveSession[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
   const [errorMessage, setErrorMessage] = useState("");
   const [revokingId, setRevokingId] = useState("");
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
@@ -136,13 +196,19 @@ export function SessionsPage() {
     try {
       const response = await api.get("/auth/sessions");
       const payload = response as { sessions?: unknown };
-      if (!Array.isArray(payload?.sessions) || !payload.sessions.every(isActiveSession)) {
+      if (
+        !Array.isArray(payload?.sessions) ||
+        !payload.sessions.every(isActiveSession)
+      ) {
         throw new Error("The sessions response was incomplete or invalid.");
       }
       setSessions(payload.sessions);
       setStatus("ready");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to load active sessions.";
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to load active sessions.";
       setErrorMessage(message);
       notify(message, "error");
       setStatus("error");
@@ -163,7 +229,10 @@ export function SessionsPage() {
       setActionMessage("Session revoked.");
       notify("Session revoked.");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to revoke this session.";
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to revoke this session.";
       setErrorMessage(message);
       notify(message, "error");
     } finally {
@@ -178,7 +247,10 @@ export function SessionsPage() {
       await logoutAll();
       navigate("/login", { replace: true });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to log out all sessions.";
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to log out all sessions.";
       setErrorMessage(message);
       notify(message, "error");
     } finally {
@@ -187,49 +259,102 @@ export function SessionsPage() {
   }
 
   return (
-    <div className="page-stack">
-      <PageHeading eyebrow="YOUR ACCOUNT" title="Active sessions" description="Review devices signed in to your account and revoke access you no longer need." />
+    <div className="page-stack account-page">
+      <PageHeading
+        eyebrow="YOUR ACCOUNT"
+        title="Active sessions"
+        description="Review devices signed in to your account and revoke access you no longer need."
+      />
       <Card className="settings-card">
         <CardHeader>
           <CardTitle>Your sessions</CardTitle>
           <p>Signing out all sessions will return you to the login page.</p>
         </CardHeader>
         <CardContent>
-          {status === "loading" && <p role="status">Loading active sessions...</p>}
+          {status === "loading" && (
+            <p role="status">Loading active sessions...</p>
+          )}
           {status === "error" && (
             <div role="alert">
               <p className="auth-message auth-error">{errorMessage}</p>
-              <Button type="button" variant="outline" onClick={() => void loadSessions()}>Try again</Button>
-            </div>
-          )}
-          {status === "ready" && sessions.length === 0 && <p>You have no active sessions.</p>}
-          {status === "ready" && sessions.map((session) => (
-            <div className="active-session-row" key={session.id}>
-              <div>
-                <strong>{session.user_agent || "Unknown device"}</strong>
-                <small>{session.ip_address || "IP address unavailable"}</small>
-                <small>Created {formatDate(session.created_at)}</small>
-                <small>Last active {session.last_used_at ? formatDate(session.last_used_at) : "Not recorded"}</small>
-                <small>Expires {formatDate(session.expires_at)}</small>
-              </div>
-              <Button type="button" variant="outline" disabled={Boolean(revokingId)} onClick={() => void revokeSession(session.id)}>
-                {revokingId === session.id ? "Revoking..." : "Revoke"}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void loadSessions()}
+              >
+                Try again
               </Button>
             </div>
-          ))}
-          {actionMessage && <p className="auth-message auth-success" role="status">{actionMessage}</p>}
-          {errorMessage && status !== "error" && <p className="auth-message auth-error" role="alert">{errorMessage}</p>}
-          <Button type="button" variant="destructive" disabled={isLoggingOutAll} onClick={() => void handleLogoutAll()}>
+          )}
+          {status === "ready" && sessions.length === 0 && (
+            <p>You have no active sessions.</p>
+          )}
+          {status === "ready" &&
+            sessions.map((session) => (
+              <div className="active-session-row" key={session.id}>
+                <div>
+                  <strong>{session.user_agent || "Unknown device"}</strong>
+                  <small>
+                    {session.ip_address || "IP address unavailable"}
+                  </small>
+                  <small>Created {formatDate(session.created_at)}</small>
+                  <small>
+                    Last active{" "}
+                    {session.last_used_at
+                      ? formatDate(session.last_used_at)
+                      : "Not recorded"}
+                  </small>
+                  <small>Expires {formatDate(session.expires_at)}</small>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={Boolean(revokingId)}
+                  onClick={() => void revokeSession(session.id)}
+                >
+                  {revokingId === session.id ? "Revoking..." : "Revoke"}
+                </Button>
+              </div>
+            ))}
+          {actionMessage && (
+            <p className="auth-message auth-success" role="status">
+              {actionMessage}
+            </p>
+          )}
+          {errorMessage && status !== "error" && (
+            <p className="auth-message auth-error" role="alert">
+              {errorMessage}
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="destructive"
+            className="session-logout-button"
+            disabled={isLoggingOutAll}
+            onClick={() => void handleLogoutAll()}
+          >
+            <LogOut aria-hidden="true" size={17} />
             {isLoggingOutAll ? "Signing out..." : "Log out all sessions"}
           </Button>
         </CardContent>
       </Card>
-      <p className="account-page-links"><Link to="/app/profile">Back to profile</Link></p>
+      <Link className="account-back-link" to="/app/profile">
+        <ArrowLeft aria-hidden="true" size={17} />
+        Back to profile
+      </Link>
     </div>
   );
 }
 
-function PageHeading({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
+function PageHeading({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+}) {
   return (
     <div className="page-heading">
       <div>

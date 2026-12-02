@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Bug,
@@ -6,6 +7,7 @@ import {
   Copy,
   Eye,
   FileImage,
+  Info,
   Lightbulb,
   Mail,
   MessageCircle,
@@ -22,7 +24,16 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
@@ -50,6 +61,7 @@ import type { Business, Offering, Project, Testimonial } from "../../types";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { DropdownSelect } from "../ui/dropdown-select";
 import { ThemeToggle } from "../ui/theme-toggle";
 import {
   Dialog,
@@ -62,7 +74,18 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { Skeleton } from "../ui/skeleton";
 
-type WorkspaceSection = "overview" | "business" | "offerings" | "portfolio" | "testimonials" | "enquiries" | "referrals" | "settings" | "help" | "profile" | "sessions";
+type WorkspaceSection =
+  | "overview"
+  | "business"
+  | "offerings"
+  | "portfolio"
+  | "testimonials"
+  | "enquiries"
+  | "referrals"
+  | "settings"
+  | "help"
+  | "profile"
+  | "sessions";
 
 type DashboardSummary = {
   business_name: string;
@@ -98,9 +121,12 @@ function isPortfolioApiProject(value: unknown): value is PortfolioApiProject {
     Number.isSafeInteger(project.business_id) &&
     project.business_id > 0 &&
     typeof project.title === "string" &&
-    [project.description, project.category, project.image_url, project.project_url].every(
-      (field) => field === null || typeof field === "string",
-    ) &&
+    [
+      project.description,
+      project.category,
+      project.image_url,
+      project.project_url,
+    ].every((field) => field === null || typeof field === "string") &&
     typeof project.is_visible === "boolean"
   );
 }
@@ -117,7 +143,10 @@ function toPortfolioProject(project: PortfolioApiProject): Project {
   };
 }
 
-function toPortfolioPayload(project: Omit<Project, "id">, includeVisibility: boolean) {
+function toPortfolioPayload(
+  project: Omit<Project, "id">,
+  includeVisibility: boolean,
+) {
   return {
     title: project.title.trim(),
     description: project.caption.trim() || null,
@@ -153,10 +182,14 @@ function isProductApiProduct(value: unknown): value is ProductApiProduct {
     Number.isSafeInteger(product.business_id) &&
     product.business_id > 0 &&
     typeof product.name === "string" &&
-    [product.description, product.category, product.image_url, product.contact_url].every(
-      (field) => field === null || typeof field === "string",
-    ) &&
-    (product.price === null || (typeof product.price === "number" && Number.isFinite(product.price))) &&
+    [
+      product.description,
+      product.category,
+      product.image_url,
+      product.contact_url,
+    ].every((field) => field === null || typeof field === "string") &&
+    (product.price === null ||
+      (typeof product.price === "number" && Number.isFinite(product.price))) &&
     (product.currency === undefined ||
       product.currency === null ||
       isCurrencyCode(product.currency)) &&
@@ -182,7 +215,10 @@ function toProductOffering(product: ProductApiProduct): Offering {
 function isValidImageUrl(value: string) {
   try {
     const url = new URL(value.trim());
-    return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.hostname);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      Boolean(url.hostname)
+    );
   } catch {
     return false;
   }
@@ -206,7 +242,10 @@ function normalizeImageUrl(value: string) {
   return imageUrl;
 }
 
-async function uploadImage(file: File, redirectForUnauthorized: (error: unknown) => boolean) {
+async function uploadImage(
+  file: File,
+  redirectForUnauthorized: (error: unknown) => boolean,
+) {
   if (!file.type.startsWith("image/")) {
     throw new Error("Choose an image file.");
   }
@@ -224,11 +263,15 @@ async function uploadImage(file: File, redirectForUnauthorized: (error: unknown)
     }
     const imageUrl = (response as Record<string, unknown>).image_url;
     if (typeof imageUrl !== "string") {
-      throw new Error("The image upload response did not include an image URL.");
+      throw new Error(
+        "The image upload response did not include an image URL.",
+      );
     }
     const hostedUrl = normalizeImageUrl(imageUrl);
     if (!hostedUrl) {
-      throw new Error("The image upload response did not include an image URL.");
+      throw new Error(
+        "The image upload response did not include an image URL.",
+      );
     }
     return hostedUrl;
   } catch (error) {
@@ -365,7 +408,8 @@ function isTestimonialApiRecord(value: unknown): value is TestimonialApiRecord {
     Number.isInteger(testimonial.rating) &&
     testimonial.rating >= 1 &&
     testimonial.rating <= 5 &&
-    (testimonial.photo_url === null || typeof testimonial.photo_url === "string") &&
+    (testimonial.photo_url === null ||
+      typeof testimonial.photo_url === "string") &&
     typeof testimonial.is_visible === "boolean"
   );
 }
@@ -387,7 +431,11 @@ function toTestimonialPayload(
   testimonial: Omit<Testimonial, "id" | "date">,
   includeVisibility: boolean,
 ) {
-  if (!Number.isInteger(testimonial.rating) || testimonial.rating < 1 || testimonial.rating > 5) {
+  if (
+    !Number.isInteger(testimonial.rating) ||
+    testimonial.rating < 1 ||
+    testimonial.rating > 5
+  ) {
     throw new Error("Choose a rating between 1 and 5.");
   }
 
@@ -421,7 +469,9 @@ type EnquiryApiRecord = {
   status: DashboardEnquiryStatus;
 };
 
-function isDashboardEnquiryStatus(value: unknown): value is DashboardEnquiryStatus {
+function isDashboardEnquiryStatus(
+  value: unknown,
+): value is DashboardEnquiryStatus {
   return value === "new" || value === "contacted" || value === "completed";
 }
 
@@ -455,7 +505,9 @@ function toDashboardEnquiry(enquiry: EnquiryApiRecord): DashboardEnquiry {
   };
 }
 
-function isUsernameAvailability(value: unknown): value is { available: boolean } {
+function isUsernameAvailability(
+  value: unknown,
+): value is { available: boolean } {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -504,13 +556,22 @@ function isDashboardSummary(value: unknown): value is DashboardSummary {
       dashboard.total_testimonials,
       dashboard.total_enquiries,
       dashboard.total_page_views,
-    ].every((count) => typeof count === "number" && Number.isSafeInteger(count) && count >= 0)
+    ].every(
+      (count) =>
+        typeof count === "number" && Number.isSafeInteger(count) && count >= 0,
+    )
   );
 }
 
-export function WorkspacePage({ section: sectionProp }: { section?: WorkspaceSection }) {
+export function WorkspacePage({
+  section: sectionProp,
+}: {
+  section?: WorkspaceSection;
+}) {
   const { section: routeSection } = useParams();
-  const section = (sectionProp ?? routeSection ?? "overview") as WorkspaceSection;
+  const section = (sectionProp ??
+    routeSection ??
+    "overview") as WorkspaceSection;
   const { businessStatus, businessError, reloadBusiness } = useProofly();
   if (section === "profile") return <ProfilePage />;
   if (section === "sessions") return <SessionsPage />;
@@ -519,27 +580,51 @@ export function WorkspacePage({ section: sectionProp }: { section?: WorkspaceSec
   if (businessStatus === "error") {
     return (
       <div className="page-stack">
-        <PageHeading eyebrow="YOUR WORKSPACE" title="Your business" description="We couldn’t load your business details." />
+        <PageHeading
+          eyebrow="YOUR WORKSPACE"
+          title="Your business"
+          description="We couldn’t load your business details."
+        />
         <div className="dashboard-state" role="alert">
           <p>{businessError}</p>
-          <Button variant="outline" onClick={reloadBusiness}>Try again</Button>
+          <Button variant="outline" onClick={reloadBusiness}>
+            Try again
+          </Button>
         </div>
       </div>
     );
   }
   switch (section) {
-    case "business": return <BusinessEditor />;
-    case "offerings": return <OfferingsPage />;
-    case "portfolio": return <PortfolioPage />;
-    case "testimonials": return <TestimonialsPage />;
-    case "enquiries": return <EnquiriesPage />;
-    case "referrals": return <ReferralsPage />;
-    case "settings": return <SettingsPage />;
-    default: return <OverviewPage />;
+    case "business":
+      return <BusinessEditor />;
+    case "offerings":
+      return <OfferingsPage />;
+    case "portfolio":
+      return <PortfolioPage />;
+    case "testimonials":
+      return <TestimonialsPage />;
+    case "enquiries":
+      return <EnquiriesPage />;
+    case "referrals":
+      return <ReferralsPage />;
+    case "settings":
+      return <SettingsPage />;
+    default:
+      return <OverviewPage />;
   }
 }
 
-function PageHeading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
+function PageHeading({
+  eyebrow,
+  title,
+  description,
+  action,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="page-heading">
       <div>
@@ -590,10 +675,16 @@ function OverviewPage() {
   const navigate = useNavigate();
   const businessId = data.business.id;
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
-  const [dashboardStatus, setDashboardStatus] = useState<"loading" | "ready" | "error" | "empty">("loading");
+  const [dashboardStatus, setDashboardStatus] = useState<
+    "loading" | "ready" | "error" | "empty"
+  >("loading");
   const [dashboardError, setDashboardError] = useState("");
-  const [recentEnquiries, setRecentEnquiries] = useState<DashboardEnquiry[]>([]);
-  const [recentStatus, setRecentStatus] = useState<"loading" | "ready" | "error" | "missing">("loading");
+  const [recentEnquiries, setRecentEnquiries] = useState<DashboardEnquiry[]>(
+    [],
+  );
+  const [recentStatus, setRecentStatus] = useState<
+    "loading" | "ready" | "error" | "missing"
+  >("loading");
   const [recentError, setRecentError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [copiedPageLink, setCopiedPageLink] = useState(false);
@@ -605,7 +696,11 @@ function OverviewPage() {
     setDashboard(null);
     setDashboardError("");
 
-    if (typeof businessId !== "number" || !Number.isSafeInteger(businessId) || businessId < 1) {
+    if (
+      typeof businessId !== "number" ||
+      !Number.isSafeInteger(businessId) ||
+      businessId < 1
+    ) {
       setDashboardStatus("empty");
       setRecentStatus("missing");
       return () => {
@@ -641,7 +736,11 @@ function OverviewPage() {
           navigate("/login", { replace: true });
           return;
         }
-        setDashboardError(error instanceof Error ? error.message : "Unable to load dashboard data.");
+        setDashboardError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load dashboard data.",
+        );
         setDashboardStatus("error");
       });
 
@@ -650,9 +749,14 @@ function OverviewPage() {
     api
       .get(`/enquiries?business_id=${encodeURIComponent(String(businessId))}`)
       .then((response) => {
-        if (!Array.isArray(response) || !response.every(isEnquiryApiRecord) ||
-          response.some((enquiry) => enquiry.business_id !== businessId)) {
-          throw new Error("The recent enquiries response was incomplete or invalid.");
+        if (
+          !Array.isArray(response) ||
+          !response.every(isEnquiryApiRecord) ||
+          response.some((enquiry) => enquiry.business_id !== businessId)
+        ) {
+          throw new Error(
+            "The recent enquiries response was incomplete or invalid.",
+          );
         }
         if (active) {
           setRecentEnquiries(response.map(toDashboardEnquiry).slice(0, 3));
@@ -666,7 +770,11 @@ function OverviewPage() {
           navigate("/login", { replace: true });
           return;
         }
-        setRecentError(error instanceof Error ? error.message : "Unable to load recent enquiries.");
+        setRecentError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load recent enquiries.",
+        );
         setRecentStatus("error");
       });
 
@@ -702,7 +810,12 @@ function OverviewPage() {
       notify("Link copied");
       window.setTimeout(() => setCopiedPageLink(false), 1800);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Could not copy your page link.", "error");
+      notify(
+        error instanceof Error
+          ? error.message
+          : "Could not copy your page link.",
+        "error",
+      );
     }
   };
 
@@ -710,10 +823,10 @@ function OverviewPage() {
     if (dashboardStatus === "loading") return <OverviewSkeleton />;
     const stateMessage =
       dashboardStatus === "error"
-          ? dashboardError
-          : dashboardStatus === "empty"
-            ? "You don't have a business profile yet. Create one to set up your dashboard."
-            : "Your dashboard is not available.";
+        ? dashboardError
+        : dashboardStatus === "empty"
+          ? "You don't have a business profile yet. Create one to set up your dashboard."
+          : "Your dashboard is not available.";
 
     return (
       <div className="page-stack">
@@ -722,11 +835,21 @@ function OverviewPage() {
           title="Your dashboard"
           description="A snapshot of your business and what’s coming your way."
         />
-        <div className="dashboard-state" role={dashboardStatus === "error" ? "alert" : "status"}>
+        <div
+          className="dashboard-state"
+          role={dashboardStatus === "error" ? "alert" : "status"}
+        >
           <p>{stateMessage}</p>
-          {dashboardStatus === "empty" && <Button asChild variant="accent"><Link to="/app/business">Set up your business</Link></Button>}
+          {dashboardStatus === "empty" && (
+            <Button asChild variant="accent">
+              <Link to="/app/business">Set up your business</Link>
+            </Button>
+          )}
           {dashboardStatus === "error" && (
-            <Button variant="outline" onClick={() => setRetryCount((count) => count + 1)}>
+            <Button
+              variant="outline"
+              onClick={() => setRetryCount((count) => count + 1)}
+            >
               Try again
             </Button>
           )}
@@ -738,10 +861,30 @@ function OverviewPage() {
   const firstName = getFirstName(userName, userEmail);
   const greeting = getTimeGreeting();
   const tasks = [
-    { title: "Complete your business profile", detail: `Set up ${dashboard.business_name}.`, done: Boolean(dashboard.business_name), to: "/app/business" },
-    { title: "Add products to your page", detail: `${dashboard.total_products} product${dashboard.total_products === 1 ? "" : "s"} on your page.`, done: dashboard.total_products > 0, to: "/app/offerings" },
-    { title: "Showcase your best work", detail: `${dashboard.total_portfolio} portfolio item${dashboard.total_portfolio === 1 ? "" : "s"}.`, done: dashboard.total_portfolio > 0, to: "/app/portfolio" },
-    { title: "Add a little social proof", detail: `${dashboard.total_testimonials} testimonial${dashboard.total_testimonials === 1 ? "" : "s"} featured.`, done: dashboard.total_testimonials > 0, to: "/app/testimonials" },
+    {
+      title: "Complete your business profile",
+      detail: `Set up ${dashboard.business_name}.`,
+      done: Boolean(dashboard.business_name),
+      to: "/app/business",
+    },
+    {
+      title: "Add products to your page",
+      detail: `${dashboard.total_products} product${dashboard.total_products === 1 ? "" : "s"} on your page.`,
+      done: dashboard.total_products > 0,
+      to: "/app/offerings",
+    },
+    {
+      title: "Showcase your best work",
+      detail: `${dashboard.total_portfolio} portfolio item${dashboard.total_portfolio === 1 ? "" : "s"}.`,
+      done: dashboard.total_portfolio > 0,
+      to: "/app/portfolio",
+    },
+    {
+      title: "Add a little social proof",
+      detail: `${dashboard.total_testimonials} testimonial${dashboard.total_testimonials === 1 ? "" : "s"} featured.`,
+      done: dashboard.total_testimonials > 0,
+      to: "/app/testimonials",
+    },
   ];
   const completedCount = tasks.filter((task) => task.done).length;
   const progress = Math.round((completedCount / tasks.length) * 100);
@@ -794,14 +937,19 @@ function OverviewPage() {
     <div className="page-stack overview-page">
       <header className="overview-greeting">
         <div className="page-eyebrow">YOUR WORKSPACE</div>
-        <h1 className="type-display">{greeting}, {firstName}.</h1>
+        <h1 className="type-display">
+          {greeting}, {firstName}.
+        </h1>
         <p className="overview-business-subtitle">{dashboard.business_name}</p>
         <p className="overview-greeting-copy">
           A little snapshot of your page, and what’s coming your way.
         </p>
       </header>
 
-      <section className="metric-grid overview-metric-grid" aria-label="Dashboard metrics">
+      <section
+        className="metric-grid overview-metric-grid"
+        aria-label="Dashboard metrics"
+      >
         {stats.map((stat) => (
           <StatCard key={stat.label} {...stat} />
         ))}
@@ -812,13 +960,17 @@ function OverviewPage() {
           {allDone ? (
             <div className="overview-complete-banner" role="status">
               <Check size={16} />
-              <span>You’re all set — your page has the essentials in place.</span>
+              <span>
+                You’re all set — your page has the essentials in place.
+              </span>
             </div>
           ) : (
             <Card className="setup-card">
               <CardHeader className="setup-header">
                 <div>
-                  <CardTitle className="overview-card-title">Make your page feel like you</CardTitle>
+                  <CardTitle className="overview-card-title">
+                    Make your page feel like you
+                  </CardTitle>
                   <p>Four simple steps to help good-fit clients find you.</p>
                 </div>
                 <Badge>
@@ -826,7 +978,13 @@ function OverviewPage() {
                 </Badge>
               </CardHeader>
               <CardContent>
-                <div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+                <div
+                  className="progress-track"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress}
+                >
                   <span style={{ width: `${progress}%` }} />
                 </div>
                 <div className="checklist">
@@ -839,7 +997,9 @@ function OverviewPage() {
                         key={task.title}
                         onClick={() => navigate(task.to)}
                       >
-                        <span className={`check-circle ${task.done ? "is-done" : ""}`}>
+                        <span
+                          className={`check-circle ${task.done ? "is-done" : ""}`}
+                        >
                           {task.done && <Check size={14} />}
                         </span>
                         <span className="checklist-copy">
@@ -859,11 +1019,15 @@ function OverviewPage() {
             </Card>
           )}
 
-          <SetupFeedbackPrompt visible={Boolean(dashboard.is_published) || allDone} />
+          <SetupFeedbackPrompt
+            visible={Boolean(dashboard.is_published) || allDone}
+          />
 
           <Card className="recent-card">
             <CardHeader className="recent-head">
-              <CardTitle className="overview-card-title">Recent enquiries</CardTitle>
+              <CardTitle className="overview-card-title">
+                Recent enquiries
+              </CardTitle>
               <Link to="/app/enquiries">
                 See all <ArrowUpRight size={14} />
               </Link>
@@ -873,7 +1037,11 @@ function OverviewPage() {
               {recentStatus === "error" && (
                 <div className="recent-loading-error" role="alert">
                   {recentError}
-                  <Button variant="outline" size="sm" onClick={() => setRetryCount((count) => count + 1)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setRetryCount((count) => count + 1)}
+                  >
                     Retry
                   </Button>
                 </div>
@@ -899,9 +1067,16 @@ function OverviewPage() {
               {recentStatus === "ready" && recentEnquiries.length === 0 && (
                 <div className="overview-empty-state">
                   <MessageCircle size={18} />
-                  <p>No enquiries yet. Share your link to start getting leads.</p>
-                  <Button type="button" variant="outline" onClick={() => void copyPageLink()}>
-                    <Copy size={14} /> {copiedPageLink ? "Copied!" : "Copy link"}
+                  <p>
+                    No enquiries yet. Share your link to start getting leads.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void copyPageLink()}
+                  >
+                    <Copy size={14} />{" "}
+                    {copiedPageLink ? "Copied!" : "Copy link"}
                   </Button>
                 </div>
               )}
@@ -916,7 +1091,9 @@ function OverviewPage() {
                 <CardTitle className="overview-card-title">Your page</CardTitle>
                 <p>One link. All the good stuff.</p>
               </div>
-              <span className={`publish-badge ${dashboard.is_published ? "" : "is-draft"}`}>
+              <span
+                className={`publish-badge ${dashboard.is_published ? "" : "is-draft"}`}
+              >
                 <i />
                 {dashboard.is_published ? "Published" : "Draft"}
               </span>
@@ -945,7 +1122,11 @@ function OverviewPage() {
               </div>
               <div className="published-actions">
                 <Button asChild variant="outline">
-                  <a href={`${pageUrl}?preview=1`} target="_blank" rel="noreferrer">
+                  <a
+                    href={`${pageUrl}?preview=1`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     <Eye size={14} /> Preview
                   </a>
                 </Button>
@@ -1004,10 +1185,17 @@ function OverviewPage() {
           {subscriptionStatus === "ready" && planPresentation && (
             <div className="overview-plan-banner">
               <div>
-                <span className="account-plan-badge">{planPresentation.label}</span>
+                <span className="account-plan-badge">
+                  {planPresentation.label}
+                </span>
                 <p>Your current workspace plan.</p>
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={openUpgradeModal}>
+              <Button
+                type="button"
+                variant="accent"
+                size="sm"
+                onClick={openUpgradeModal}
+              >
                 Manage plan
               </Button>
             </div>
@@ -1042,7 +1230,9 @@ function StatCard({
           <span>{label}</span>
           <span className="metric-icon">{icon}</span>
         </div>
-        <div className="metric-value tabular-nums">{value.toLocaleString()}</div>
+        <div className="metric-value tabular-nums">
+          {value.toLocaleString()}
+        </div>
         <div className="metric-note">
           {value === 0 && emptyCta ? emptyCta : note}
         </div>
@@ -1053,7 +1243,11 @@ function StatCard({
 
 function OverviewSkeleton() {
   return (
-    <div className="page-stack overview-page" role="status" aria-label="Loading dashboard">
+    <div
+      className="page-stack overview-page"
+      role="status"
+      aria-label="Loading dashboard"
+    >
       <div className="overview-greeting">
         <Skeleton className="skeleton-eyebrow" />
         <Skeleton className="skeleton-heading-title" />
@@ -1134,14 +1328,17 @@ function BusinessEditor() {
   const { data, setData, notify, clearSession } = useProofly();
   const navigate = useNavigate();
   const businessId = data.business.id;
-  const [imageUploads, setImageUploads] = useState({ logo: false, cover: false });
+  const [imageUploads, setImageUploads] = useState({
+    logo: false,
+    cover: false,
+  });
   const [draft, setDraft] = useState<Business>(() =>
     businessId ? data.business : createEmptyBusiness(),
   );
   const [isCreating, setIsCreating] = useState(!businessId);
-  const [profileStatus, setProfileStatus] = useState<"loading" | "ready" | "error">(
-    businessId ? "loading" : "ready",
-  );
+  const [profileStatus, setProfileStatus] = useState<
+    "loading" | "ready" | "error"
+  >(businessId ? "loading" : "ready");
   const [profileError, setProfileError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -1152,12 +1349,15 @@ function BusinessEditor() {
   >("idle");
   const [usernameError, setUsernameError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
-  const redirectForUnauthorized = useCallback((error: unknown) => {
-    if (!(error instanceof ApiError) || error.status !== 401) return false;
-    clearSession();
-    navigate("/login", { replace: true });
-    return true;
-  }, [clearSession, navigate]);
+  const redirectForUnauthorized = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof ApiError) || error.status !== 401) return false;
+      clearSession();
+      navigate("/login", { replace: true });
+      return true;
+    },
+    [clearSession, navigate],
+  );
   const uploadBusinessImage = async (file: File) => {
     const imageUrl = await uploadImage(file, redirectForUnauthorized);
     if (!isValidHttpsImageUrl(imageUrl)) {
@@ -1170,7 +1370,11 @@ function BusinessEditor() {
   useEffect(() => {
     let active = true;
 
-    if (typeof businessId !== "number" || !Number.isSafeInteger(businessId) || businessId < 1) {
+    if (
+      typeof businessId !== "number" ||
+      !Number.isSafeInteger(businessId) ||
+      businessId < 1
+    ) {
       setDraft(createEmptyBusiness());
       setCurrentUsername("");
       setIsCreating(true);
@@ -1188,7 +1392,9 @@ function BusinessEditor() {
       .then((response) => {
         const profile = unwrapBusinessApiProfile(response);
         if (!isBusinessApiProfile(profile)) {
-          throw new Error("The business profile response was incomplete or invalid.");
+          throw new Error(
+            "The business profile response was incomplete or invalid.",
+          );
         }
         if (!active) return;
 
@@ -1220,14 +1426,25 @@ function BusinessEditor() {
           setProfileStatus("ready");
           return;
         }
-        setProfileError(error instanceof Error ? error.message : "Unable to load your business profile.");
+        setProfileError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load your business profile.",
+        );
         setProfileStatus("error");
       });
 
     return () => {
       active = false;
     };
-  }, [businessId, clearSession, data.business.tagline, navigate, reloadCount, setData]);
+  }, [
+    businessId,
+    clearSession,
+    data.business.tagline,
+    navigate,
+    reloadCount,
+    setData,
+  ]);
 
   useEffect(() => {
     const username = draft.slug.trim();
@@ -1263,7 +1480,11 @@ function BusinessEditor() {
             navigate("/login", { replace: true });
             return;
           }
-          setUsernameError(error instanceof Error ? error.message : "Unable to check username availability.");
+          setUsernameError(
+            error instanceof Error
+              ? error.message
+              : "Unable to check username availability.",
+          );
           setUsernameStatus("error");
         });
     }, 350);
@@ -1274,7 +1495,8 @@ function BusinessEditor() {
     };
   }, [clearSession, currentUsername, draft.slug, navigate, profileStatus]);
 
-  const change = (key: keyof Business, value: string | boolean) => setDraft((current) => ({ ...current, [key]: value }));
+  const change = (key: keyof Business, value: string | boolean) =>
+    setDraft((current) => ({ ...current, [key]: value }));
 
   const persistProfile = (profile: BusinessApiProfile) => {
     setData((current) => ({
@@ -1291,8 +1513,14 @@ function BusinessEditor() {
     event.preventDefault();
     setSaveError("");
     setSuccessMessage("");
-    if ([draft.logoUrl ?? "", draft.coverImage].some((imageUrl) => imageUrl.trim() && !isValidHttpsImageUrl(imageUrl))) {
-      setSaveError("Logo and cover image URLs must use HTTPS. Upload an image or enter a secure image URL.");
+    if (
+      [draft.logoUrl ?? "", draft.coverImage].some(
+        (imageUrl) => imageUrl.trim() && !isValidHttpsImageUrl(imageUrl),
+      )
+    ) {
+      setSaveError(
+        "Logo and cover image URLs must use HTTPS. Upload an image or enter a secure image URL.",
+      );
       return;
     }
     if (usernameStatus !== "available") {
@@ -1316,7 +1544,9 @@ function BusinessEditor() {
         existingProfile = unwrapBusinessApiProfile(existingProfile);
         if (existingProfile !== null) {
           if (!isBusinessApiProfile(existingProfile)) {
-            throw new Error("The existing business profile response was incomplete or invalid.");
+            throw new Error(
+              "The existing business profile response was incomplete or invalid.",
+            );
           }
           persistProfile(existingProfile);
           setSuccessMessage("Your existing business profile was loaded.");
@@ -1324,36 +1554,61 @@ function BusinessEditor() {
           return;
         }
 
-        const response = unwrapBusinessApiProfile(await api.post("/business", payload));
+        const response = unwrapBusinessApiProfile(
+          await api.post("/business", payload),
+        );
         if (!isBusinessApiProfile(response)) {
-          throw new Error("The business profile response was incomplete or invalid.");
+          throw new Error(
+            "The business profile response was incomplete or invalid.",
+          );
         }
         createdProfile = response;
         savedProfile = response;
 
         if (draft.isPublished && !response.is_published) {
-          const publishedResponse = unwrapBusinessApiProfile(await api.put(`/business/${response.id}`, {
-            ...toBusinessPayload(draft, true),
-          }));
+          const publishedResponse = unwrapBusinessApiProfile(
+            await api.put(`/business/${response.id}`, {
+              ...toBusinessPayload(draft, true),
+            }),
+          );
           if (!isBusinessApiProfile(publishedResponse)) {
-            throw new Error("The updated business profile response was incomplete or invalid.");
+            throw new Error(
+              "The updated business profile response was incomplete or invalid.",
+            );
           }
           savedProfile = publishedResponse;
         }
       } else {
         if (typeof draft.id !== "number") {
-          throw new Error("The saved business ID is missing. Reload the profile and try again.");
+          throw new Error(
+            "The saved business ID is missing. Reload the profile and try again.",
+          );
         }
-        const response = unwrapBusinessApiProfile(await api.put(`/business/${draft.id}`, toBusinessPayload(draft, true)));
+        const response = unwrapBusinessApiProfile(
+          await api.put(
+            `/business/${draft.id}`,
+            toBusinessPayload(draft, true),
+          ),
+        );
         if (!isBusinessApiProfile(response)) {
-          throw new Error("The updated business profile response was incomplete or invalid.");
+          throw new Error(
+            "The updated business profile response was incomplete or invalid.",
+          );
         }
         savedProfile = response;
       }
 
       persistProfile(savedProfile);
-      setSuccessMessage(isCreating ? "Your business profile has been created." : "Your business profile has been saved.");
-      notify(savedProfile.is_published ? "Your business page is published." : "Your changes have been saved.");
+      setSuccessMessage(
+        isCreating
+          ? "Your business profile has been created."
+          : "Your business profile has been saved.",
+      );
+      notify(
+        savedProfile.is_published
+          ? "Your business page is published."
+          : "Your changes have been saved.",
+      );
     } catch (error) {
       if (createdProfile) {
         persistProfile(createdProfile);
@@ -1363,7 +1618,11 @@ function BusinessEditor() {
         navigate("/login", { replace: true });
         return;
       }
-      setSaveError(error instanceof Error ? error.message : "Unable to save your business profile.");
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save your business profile.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -1372,15 +1631,26 @@ function BusinessEditor() {
   if (profileStatus === "loading" || profileStatus === "error") {
     return (
       <div className="page-stack">
-        <PageHeading eyebrow="YOUR STORY" title="Business page" description="Make your page sound and feel like your business." />
-        {profileStatus === "loading" ? <BusinessEditorSkeleton /> : <div className="editor-state" role="alert">
-        <p>{profileError}</p>
-          {profileStatus === "error" && (
-            <Button variant="outline" onClick={() => setReloadCount((count) => count + 1)}>
-              Try again
-            </Button>
-          )}
-        </div>}
+        <PageHeading
+          eyebrow="YOUR STORY"
+          title="Business page"
+          description="Make your page sound and feel like your business."
+        />
+        {profileStatus === "loading" ? (
+          <BusinessEditorSkeleton />
+        ) : (
+          <div className="editor-state" role="alert">
+            <p>{profileError}</p>
+            {profileStatus === "error" && (
+              <Button
+                variant="outline"
+                onClick={() => setReloadCount((count) => count + 1)}
+              >
+                Try again
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -1390,17 +1660,50 @@ function BusinessEditor() {
       <PageHeading
         eyebrow="YOUR STORY"
         title={isCreating ? "Create your business profile" : "Business page"}
-        description={isCreating ? "Add the details for your new business page." : "Make your page sound and feel like your business."}
-        action={draft.slug ? <Button asChild variant="outline"><a href={`${getPublicProfileUrl(draft.slug)}?preview=1`} target="_blank" rel="noreferrer"><Eye size={15} /> Preview page</a></Button> : undefined}
+        description={
+          isCreating
+            ? "Add the details for your new business page."
+            : "Make your page sound and feel like your business."
+        }
+        action={
+          draft.slug ? (
+            <Button asChild variant="outline">
+              <a
+                href={`${getPublicProfileUrl(draft.slug)}?preview=1`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Eye size={15} /> Preview page
+              </a>
+            </Button>
+          ) : undefined
+        }
       />
       <form className="editor-layout" onSubmit={handleSave}>
         <div className="editor-main">
-          {saveError && <p className="editor-message editor-error" role="alert">{saveError}</p>}
-          {successMessage && <p className="editor-message editor-success" role="status">{successMessage}</p>}
+          {saveError && (
+            <p className="editor-message editor-error" role="alert">
+              {saveError}
+            </p>
+          )}
+          {successMessage && (
+            <p className="editor-message editor-success" role="status">
+              {successMessage}
+            </p>
+          )}
           <Card>
-            <CardHeader><CardTitle>Start with the essentials</CardTitle><p>Give people a clear, warm introduction to what you do.</p></CardHeader>
+            <CardHeader>
+              <CardTitle>Start with the essentials</CardTitle>
+              <p>Give people a clear, warm introduction to what you do.</p>
+            </CardHeader>
             <CardContent className="form-grid">
-              <Field label="Business name"><Input required value={draft.name} onChange={(event) => change("name", event.target.value)} /></Field>
+              <Field label="Business name">
+                <Input
+                  required
+                  value={draft.name}
+                  onChange={(event) => change("name", event.target.value)}
+                />
+              </Field>
               <Field label="Page address">
                 <div className="slug-input">
                   <span>{`${window.location.origin}/p/`}</span>
@@ -1408,41 +1711,145 @@ function BusinessEditor() {
                     required
                     value={draft.slug}
                     onChange={(event) => {
-                      change("slug", event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
+                      change(
+                        "slug",
+                        event.target.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9-]/g, ""),
+                      );
                       setUsernameStatus("idle");
                       setUsernameError("");
                     }}
                   />
                 </div>
                 {draft.slug && (
-                  <small className={`username-status username-${usernameStatus}`}>
-                    {usernameStatus === "checking" && "Checking availability..."}
+                  <small
+                    className={`username-status username-${usernameStatus}`}
+                  >
+                    {usernameStatus === "checking" &&
+                      "Checking availability..."}
                     {usernameStatus === "available" && "Domain is available."}
-                    {usernameStatus === "taken" && "That username is already taken."}
-                    {usernameStatus === "error" && (usernameError || "Could not check username availability.")}
+                    {usernameStatus === "taken" &&
+                      "That username is already taken."}
+                    {usernameStatus === "error" &&
+                      (usernameError ||
+                        "Could not check username availability.")}
                   </small>
                 )}
               </Field>
-              <Field label="Your headline" className="full-field"><Input required value={draft.tagline} onChange={(event) => change("tagline", event.target.value)} placeholder="What makes your work special?" /></Field>
-              <Field label="About your business" className="full-field"><Textarea required rows={5} value={draft.bio} onChange={(event) => change("bio", event.target.value)} /></Field>
-              <Field label="What do you do?"><Input value={draft.category} onChange={(event) => change("category", event.target.value)} /></Field>
-              <Field label="Business address"><Input value={draft.location} onChange={(event) => change("location", event.target.value)} /></Field>
-              <Field label="Theme"><Input value={draft.theme ?? "violet"} onChange={(event) => change("theme", event.target.value)} /></Field>
+              <Field label="Your headline" className="full-field">
+                <Input
+                  required
+                  value={draft.tagline}
+                  onChange={(event) => change("tagline", event.target.value)}
+                  placeholder="What makes your work special?"
+                />
+              </Field>
+              <Field label="About your business" className="full-field">
+                <Textarea
+                  required
+                  rows={5}
+                  value={draft.bio}
+                  onChange={(event) => change("bio", event.target.value)}
+                />
+              </Field>
+              <Field label="What do you do?">
+                <Input
+                  value={draft.category}
+                  onChange={(event) => change("category", event.target.value)}
+                />
+              </Field>
+              <Field label="Business address">
+                <Input
+                  value={draft.location}
+                  onChange={(event) => change("location", event.target.value)}
+                />
+              </Field>
+              <Field label="Theme">
+                <Input
+                  value={draft.theme ?? "violet"}
+                  onChange={(event) => change("theme", event.target.value)}
+                />
+              </Field>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader><CardTitle>Let them reach you</CardTitle><p>Put the right contact details within easy reach.</p></CardHeader>
+            <CardHeader>
+              <CardTitle>Let them reach you</CardTitle>
+              <p>Put the right contact details within easy reach.</p>
+            </CardHeader>
             <CardContent className="form-grid">
-              <Field label="Contact email"><Input type="email" value={draft.email} onChange={(event) => change("email", event.target.value)} /></Field>
-              <Field label="Phone or WhatsApp"><Input value={draft.phone} onChange={(event) => change("phone", event.target.value)} /></Field>
-              <Field label="Instagram"><Input value={draft.instagram} onChange={(event) => change("instagram", event.target.value)} /></Field>
-              <Field label="LinkedIn"><Input value={draft.socialLinks?.linkedin ?? ""} onChange={(event) => setDraft((current) => ({ ...current, socialLinks: { ...current.socialLinks, linkedin: event.target.value } }))} /></Field>
-              <Field label="YouTube"><Input value={draft.socialLinks?.youtube ?? ""} onChange={(event) => setDraft((current) => ({ ...current, socialLinks: { ...current.socialLinks, youtube: event.target.value } }))} /></Field>
-              <Field label="Website"><Input value={draft.socialLinks?.website ?? ""} onChange={(event) => setDraft((current) => ({ ...current, socialLinks: { ...current.socialLinks, website: event.target.value } }))} /></Field>
+              <Field label="Contact email">
+                <Input
+                  type="email"
+                  value={draft.email}
+                  onChange={(event) => change("email", event.target.value)}
+                />
+              </Field>
+              <Field label="Phone or WhatsApp">
+                <Input
+                  value={draft.phone}
+                  onChange={(event) => change("phone", event.target.value)}
+                />
+              </Field>
+              <Field label="Instagram">
+                <Input
+                  value={draft.instagram}
+                  onChange={(event) => change("instagram", event.target.value)}
+                />
+              </Field>
+              <Field label="LinkedIn">
+                <Input
+                  value={draft.socialLinks?.linkedin ?? ""}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      socialLinks: {
+                        ...current.socialLinks,
+                        linkedin: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="YouTube">
+                <Input
+                  value={draft.socialLinks?.youtube ?? ""}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      socialLinks: {
+                        ...current.socialLinks,
+                        youtube: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="Website">
+                <Input
+                  value={draft.socialLinks?.website ?? ""}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      socialLinks: {
+                        ...current.socialLinks,
+                        website: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </Field>
             </CardContent>
           </Card>
           <Card className="business-image-card">
-            <CardHeader><CardTitle>Brand imagery</CardTitle><p>Upload or link secure images to personalize your public business page.</p></CardHeader>
+            <CardHeader>
+              <CardTitle>Brand imagery</CardTitle>
+              <p>
+                Upload or link secure images to personalize your public business
+                page.
+              </p>
+            </CardHeader>
             <CardContent className="form-grid">
               <Field label="Business logo">
                 <ImageField
@@ -1454,7 +1861,9 @@ function BusinessEditor() {
                   previewFit="contain"
                   requireHttps
                   allowRemove
-                  onBusyChange={(busy) => setImageUploads((current) => ({ ...current, logo: busy }))}
+                  onBusyChange={(busy) =>
+                    setImageUploads((current) => ({ ...current, logo: busy }))
+                  }
                 />
               </Field>
               <Field label="Cover image">
@@ -1466,7 +1875,9 @@ function BusinessEditor() {
                   previewAlt="Business cover preview"
                   requireHttps
                   allowRemove
-                  onBusyChange={(busy) => setImageUploads((current) => ({ ...current, cover: busy }))}
+                  onBusyChange={(busy) =>
+                    setImageUploads((current) => ({ ...current, cover: busy }))
+                  }
                 />
               </Field>
             </CardContent>
@@ -1474,21 +1885,61 @@ function BusinessEditor() {
         </div>
         <aside className="editor-aside">
           <Card className="publish-control">
-            <CardHeader><CardTitle>Page visibility</CardTitle><p>Choose when your page is ready to be found.</p></CardHeader>
+            <CardHeader>
+              <CardTitle>Page visibility</CardTitle>
+              <p>Choose when your page is ready to be found.</p>
+            </CardHeader>
             <CardContent>
               <label className="switch-row">
-                <span className={`switch ${draft.isPublished ? "switch-on" : ""}`}><i /></span>
-                <input type="checkbox" checked={draft.isPublished} onChange={(event) => change("isPublished", event.target.checked)} />
-                <span><strong>{draft.isPublished ? "Published" : "Draft mode"}</strong><small>{draft.isPublished ? "Anyone with the link can see your page." : "Only you can see your page right now."}</small></span>
+                <span
+                  className={`switch ${draft.isPublished ? "switch-on" : ""}`}
+                >
+                  <i />
+                </span>
+                <input
+                  type="checkbox"
+                  checked={draft.isPublished}
+                  onChange={(event) =>
+                    change("isPublished", event.target.checked)
+                  }
+                />
+                <span>
+                  <strong>
+                    {draft.isPublished ? "Published" : "Draft mode"}
+                  </strong>
+                  <small>
+                    {draft.isPublished
+                      ? "Anyone with the link can see your page."
+                      : "Only you can see your page right now."}
+                  </small>
+                </span>
               </label>
-              <Button type="submit" className="save-button" disabled={isSaving || isImageUploading || profileStatus !== "ready" || usernameStatus !== "available"}>
-                {isSaving ? "Saving..." : isCreating ? "Create profile" : "Save changes"} <ArrowRight size={15} />
+              <Button
+                type="submit"
+                className="save-button"
+                disabled={
+                  isSaving ||
+                  isImageUploading ||
+                  profileStatus !== "ready" ||
+                  usernameStatus !== "available"
+                }
+              >
+                {isSaving
+                  ? "Saving..."
+                  : isCreating
+                    ? "Create profile"
+                    : "Save changes"}{" "}
+                <ArrowRight size={15} />
               </Button>
             </CardContent>
           </Card>
           <Card className="editor-tip">
-            <Sparkles size={18} /><strong>A little tip</strong>
-            <p>Write the way you talk. A specific, human story makes it easier for the right clients to picture working with you.</p>
+            <Sparkles size={18} />
+            <strong>A little tip</strong>
+            <p>
+              Write the way you talk. A specific, human story makes it easier
+              for the right clients to picture working with you.
+            </p>
           </Card>
         </aside>
       </form>
@@ -1500,7 +1951,10 @@ function OfferingsPage() {
   const { data, setData, notify, clearSession } = useProofly();
   const navigate = useNavigate();
   const businessId = data.business.id;
-  const hasBusinessId = typeof businessId === "number" && Number.isSafeInteger(businessId) && businessId > 0;
+  const hasBusinessId =
+    typeof businessId === "number" &&
+    Number.isSafeInteger(businessId) &&
+    businessId > 0;
   const [products, setProducts] = useState<Offering[]>([]);
   const [services, setServices] = useState<Offering[]>([]);
   const [productStatus, setProductStatus] = useState<"loading" | "ready" | "error" | "missing">("loading");
@@ -1514,12 +1968,15 @@ function OfferingsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
-  const redirectForUnauthorized = useCallback((error: unknown) => {
-    if (!(error instanceof ApiError) || error.status !== 401) return false;
-    clearSession();
-    navigate("/login", { replace: true });
-    return true;
-  }, [clearSession, navigate]);
+  const redirectForUnauthorized = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof ApiError) || error.status !== 401) return false;
+      clearSession();
+      navigate("/login", { replace: true });
+      return true;
+    },
+    [clearSession, navigate],
+  );
 
   const syncProducts = useCallback((items: Offering[]) => {
     setProducts(items);
@@ -1612,17 +2069,20 @@ function OfferingsPage() {
     void loadProducts();
   }, [loadProducts]);
 
-  const uploadProductImage = (file: File) => uploadImage(file, redirectForUnauthorized);
+  const uploadProductImage = (file: File) =>
+    uploadImage(file, redirectForUnauthorized);
 
   const offerings = useMemo(
     () => [...services, ...products],
     [services, products],
   );
   const shown = useMemo(
-    () => offerings.filter(
-      (item) => (filter === "All" || item.type === filter) &&
-        item.title.toLowerCase().includes(search.toLowerCase()),
-    ),
+    () =>
+      offerings.filter(
+        (item) =>
+          (filter === "All" || item.type === filter) &&
+          item.title.toLowerCase().includes(search.toLowerCase()),
+      ),
     [offerings, filter, search],
   );
 
@@ -1665,18 +2125,25 @@ function OfferingsPage() {
         throw new Error("This product has an invalid ID and cannot be edited.");
       }
       const response = await api.get(`/products/${productId}`);
-      if (!isProductApiProduct(response) || response.business_id !== businessId) {
-        throw new Error("The product response was invalid or belongs to another business.");
+      if (
+        !isProductApiProduct(response) ||
+        response.business_id !== businessId
+      ) {
+        throw new Error(
+          "The product response was invalid or belongs to another business.",
+        );
       }
       setEditing(toProductOffering(response));
       setDialogOpen(true);
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setProductError(error instanceof Error ? error.message : "Unable to load this product.");
+      setProductError(
+        error instanceof Error ? error.message : "Unable to load this product.",
+      );
     } finally {
       setLoadingProductId(null);
     }
-  };
+  };  
 
   const save = async (values: Omit<Offering, "id">) => {
     setProductError("");
@@ -1693,15 +2160,23 @@ function OfferingsPage() {
         if (editing?.type === "Product") {
           const productId = Number(editing.id);
           if (!Number.isSafeInteger(productId) || productId < 1) {
-            throw new Error("This product has an invalid ID and cannot be updated.");
+            throw new Error(
+              "This product has an invalid ID and cannot be updated.",
+            );
           }
-          response = await api.put(`/products/${productId}`, toProductPayload(values, true));
+          response = await api.put(
+            `/products/${productId}`,
+            toProductPayload(values, true),
+          );
         } else {
           response = await api.post("/products", {
             ...toProductPayload(values, false),
             business_id: businessId,
           });
-          if (!isProductApiProduct(response) || response.business_id !== businessId) {
+          if (
+            !isProductApiProduct(response) ||
+            response.business_id !== businessId
+          ) {
             throw new Error("The created product response was invalid.");
           }
           createdProduct = response;
@@ -1713,13 +2188,20 @@ function OfferingsPage() {
           }
         }
 
-        if (!isProductApiProduct(response) || response.business_id !== businessId) {
+        if (
+          !isProductApiProduct(response) ||
+          response.business_id !== businessId
+        ) {
           throw new Error("The saved product response was invalid.");
         }
         setDialogOpen(false);
         setEditing(null);
-        setSuccessMessage(editing?.type === "Product" ? "Product updated." : "Product added.");
-        notify(editing?.type === "Product" ? "Product updated." : "Product added.");
+        setSuccessMessage(
+          editing?.type === "Product" ? "Product updated." : "Product added.",
+        );
+        notify(
+          editing?.type === "Product" ? "Product updated." : "Product added.",
+        );
         await loadProducts();
       } catch (error) {
         if (createdProduct) {
@@ -1727,7 +2209,10 @@ function OfferingsPage() {
           await loadProducts();
         }
         if (redirectForUnauthorized(error)) throw error;
-        const message = error instanceof Error ? error.message : "Unable to save this product.";
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Unable to save this product.";
         setProductError(message);
         throw error instanceof Error ? error : new Error(message);
       }
@@ -1800,21 +2285,60 @@ function OfferingsPage() {
   };
 
   return (
-    <div className="page-stack">
-      <PageHeading eyebrow="WHAT YOU OFFER" title="Products & services" description="Make it easy for clients to understand what you do and how to get started." action={<Button onClick={openNew}><Plus size={16} /> Add an offering</Button>} />
+    <div className="page-stack offerings-page">
+      <PageHeading
+        eyebrow="WHAT YOU OFFER"
+        title="Products & services"
+        description="Make it easy for clients to understand what you do and how to get started."
+        action={
+          <Button onClick={openNew}>
+            <Plus size={16} /> Add an offering
+          </Button>
+        }
+      />
       {productStatus === "loading" && <ProductGridSkeleton />}
       {productStatus === "missing" && <p className="product-message product-error" role="status">Save a business profile before managing products and services.</p>}
       {productStatus === "error" && (
         <div className="product-state product-state-error" role="alert">
           <p>{productError}</p>
-          <Button variant="outline" onClick={() => void loadProducts()}>Try again</Button>
+          <Button variant="outline" onClick={() => void loadProducts()}>
+            Try again
+          </Button>
         </div>
       )}
-      {successMessage && <p className="product-message product-success" role="status">{successMessage}</p>}
-      {productError && productStatus !== "error" && <p className="product-message product-error" role="alert">{productError}</p>}
+      {successMessage && (
+        <p className="product-message product-success" role="status">
+          {successMessage}
+        </p>
+      )}
+      {productError && productStatus !== "error" && (
+        <p className="product-message product-error" role="alert">
+          {productError}
+        </p>
+      )}
       <div className="collection-toolbar">
-        <div className="filter-tabs">{["All", "Service", "Product"].map((item) => <button key={item} className={filter === item ? "active" : ""} onClick={() => setFilter(item)}>{item}{productStatus === "ready" && item === "All" && <span>{offerings.length}</span>}</button>)}</div>
-        <label className="search-field"><Search size={16} /><input placeholder="Find an offering" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <div className="filter-tabs">
+          {["All", "Service", "Product"].map((item) => (
+            <button
+              key={item}
+              className={filter === item ? "active" : ""}
+              onClick={() => setFilter(item)}
+            >
+              {item}
+              {productStatus === "ready" && item === "All" && (
+                <span>{offerings.length}</span>
+              )}
+            </button>
+          ))}
+        </div>
+        <label className="search-field">
+          <Search size={16} />
+          <input
+            placeholder="Find an offering"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
       </div>
       {productStatus === "ready" && shown.length > 0 ? <div className="offering-grid">{shown.map((item) => <Card className="offering-card" key={`${item.source ?? item.type}-${item.id}`}>
         <div className="offering-image">{item.type === "Product" ? <ProductCardImage src={item.image} alt={item.title} /> : <img src={item.image || fallbackImage} alt="" />}<Badge>{item.type}</Badge>{item.isVisible === false && <Badge className="offering-hidden-badge">Hidden</Badge>}<button aria-label={`More options for ${item.title}`} disabled={loadingProductId !== null} onClick={() => void openEdit(item)}><MoreHorizontal size={17} /></button></div>
@@ -1847,7 +2371,11 @@ function OfferingsPage() {
             <DialogTitle>Delete this {isServiceOffering(deleteTarget) ? "service" : "product"}?</DialogTitle>
             <DialogDescription>This will permanently remove “{deleteTarget?.title}”.</DialogDescription>
           </DialogHeader>
-          {deleteError && <p className="product-message product-error" role="alert">{deleteError}</p>}
+          {deleteError && (
+            <p className="product-message product-error" role="alert">
+              {deleteError}
+            </p>
+          )}
           <div className="dialog-actions">
             <Button type="button" variant="outline" disabled={isDeleting} onClick={() => setDeleteTarget(null)}>Cancel</Button>
             <Button type="button" variant="destructive" disabled={isDeleting} onClick={() => void confirmDelete()}>
@@ -1864,8 +2392,13 @@ function PortfolioPage() {
   const { data, setData, notify, clearSession } = useProofly();
   const navigate = useNavigate();
   const businessId = data.business.id;
-  const hasBusinessId = typeof businessId === "number" && Number.isSafeInteger(businessId) && businessId > 0;
-  const [listStatus, setListStatus] = useState<"loading" | "ready" | "error" | "missing">("loading");
+  const hasBusinessId =
+    typeof businessId === "number" &&
+    Number.isSafeInteger(businessId) &&
+    businessId > 0;
+  const [listStatus, setListStatus] = useState<
+    "loading" | "ready" | "error" | "missing"
+  >("loading");
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [open, setOpen] = useState(false);
@@ -1875,13 +2408,17 @@ function PortfolioPage() {
   const [deleteError, setDeleteError] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const redirectForUnauthorized = useCallback((error: unknown) => {
-    if (!(error instanceof ApiError) || error.status !== 401) return false;
-    clearSession();
-    navigate("/login", { replace: true });
-    return true;
-  }, [clearSession, navigate]);
-  const uploadPortfolioImage = (file: File) => uploadImage(file, redirectForUnauthorized);
+  const redirectForUnauthorized = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof ApiError) || error.status !== 401) return false;
+      clearSession();
+      navigate("/login", { replace: true });
+      return true;
+    },
+    [clearSession, navigate],
+  );
+  const uploadPortfolioImage = (file: File) =>
+    uploadImage(file, redirectForUnauthorized);
 
   const loadProjects = useCallback(async () => {
     if (!hasBusinessId) {
@@ -1893,7 +2430,9 @@ function PortfolioPage() {
     setListStatus("loading");
     setErrorMessage("");
     try {
-      const response = await api.get(`/portfolio?business_id=${encodeURIComponent(String(businessId))}`);
+      const response = await api.get(
+        `/portfolio?business_id=${encodeURIComponent(String(businessId))}`,
+      );
       if (!Array.isArray(response) || !response.every(isPortfolioApiProject)) {
         throw new Error("The portfolio response was incomplete or invalid.");
       }
@@ -1902,7 +2441,11 @@ function PortfolioPage() {
       setListStatus("ready");
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setErrorMessage(error instanceof Error ? error.message : "Unable to load portfolio projects.");
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to load portfolio projects.",
+      );
       setListStatus("error");
     }
   }, [businessId, hasBusinessId, redirectForUnauthorized, setData]);
@@ -1928,14 +2471,21 @@ function PortfolioPage() {
         throw new Error("This project has an invalid ID and cannot be edited.");
       }
       const response = await api.get(`/portfolio/${projectId}`);
-      if (!isPortfolioApiProject(response) || response.business_id !== businessId) {
-        throw new Error("The project response was invalid or belongs to another business.");
+      if (
+        !isPortfolioApiProject(response) ||
+        response.business_id !== businessId
+      ) {
+        throw new Error(
+          "The project response was invalid or belongs to another business.",
+        );
       }
       setEditing(toPortfolioProject(response));
       setOpen(true);
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setErrorMessage(error instanceof Error ? error.message : "Unable to load this project.");
+      setErrorMessage(
+        error instanceof Error ? error.message : "Unable to load this project.",
+      );
     } finally {
       setEditingProjectId(null);
     }
@@ -1945,15 +2495,23 @@ function PortfolioPage() {
     setErrorMessage("");
     setSuccessMessage("");
     if (!hasBusinessId) {
-      throw new Error("Create or select a business before adding portfolio projects.");
+      throw new Error(
+        "Create or select a business before adding portfolio projects.",
+      );
     }
 
     let createdProject: PortfolioApiProject | null = null;
     try {
       if (editing) {
         const projectId = Number(editing.id);
-        const response = await api.put(`/portfolio/${projectId}`, toPortfolioPayload(values, true));
-        if (!isPortfolioApiProject(response) || response.business_id !== businessId) {
+        const response = await api.put(
+          `/portfolio/${projectId}`,
+          toPortfolioPayload(values, true),
+        );
+        if (
+          !isPortfolioApiProject(response) ||
+          response.business_id !== businessId
+        ) {
           throw new Error("The updated project response was invalid.");
         }
       } else {
@@ -1961,25 +2519,36 @@ function PortfolioPage() {
           ...toPortfolioPayload(values, false),
           business_id: businessId,
         });
-        if (!isPortfolioApiProject(response) || response.business_id !== businessId) {
+        if (
+          !isPortfolioApiProject(response) ||
+          response.business_id !== businessId
+        ) {
           throw new Error("The created project response was invalid.");
         }
         createdProject = response;
         const createdItem = toPortfolioProject(response);
-        setData((current) => ({ ...current, projects: [createdItem, ...current.projects] }));
+        setData((current) => ({
+          ...current,
+          projects: [createdItem, ...current.projects],
+        }));
 
         if (values.isVisible === false) {
           const visibilityResponse = await api.put(
             `/portfolio/${response.id}`,
             toPortfolioPayload(values, true),
           );
-          if (!isPortfolioApiProject(visibilityResponse) || visibilityResponse.business_id !== businessId) {
+          if (
+            !isPortfolioApiProject(visibilityResponse) ||
+            visibilityResponse.business_id !== businessId
+          ) {
             throw new Error("The project visibility response was invalid.");
           }
         }
       }
 
-      const message = editing ? "Portfolio project updated." : "Project added to your portfolio.";
+      const message = editing
+        ? "Portfolio project updated."
+        : "Project added to your portfolio.";
       setOpen(false);
       setEditing(null);
       setSuccessMessage(message);
@@ -1991,11 +2560,17 @@ function PortfolioPage() {
         setEditing(createdItem);
         setData((current) => ({
           ...current,
-          projects: [createdItem, ...current.projects.filter((item) => item.id !== createdItem.id)],
+          projects: [
+            createdItem,
+            ...current.projects.filter((item) => item.id !== createdItem.id),
+          ],
         }));
       }
       if (redirectForUnauthorized(error)) throw error;
-      const message = error instanceof Error ? error.message : "Unable to save the portfolio project.";
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to save the portfolio project.";
       setErrorMessage(message);
       throw error instanceof Error ? error : new Error(message);
     }
@@ -2008,7 +2583,9 @@ function PortfolioPage() {
     try {
       const projectId = Number(deleteTarget.id);
       if (!Number.isSafeInteger(projectId) || projectId < 1) {
-        throw new Error("This project has an invalid ID and cannot be deleted.");
+        throw new Error(
+          "This project has an invalid ID and cannot be deleted.",
+        );
       }
       await api.delete(`/portfolio/${projectId}`);
       const message = "Project removed from your portfolio.";
@@ -2018,7 +2595,11 @@ function PortfolioPage() {
       await loadProjects();
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setDeleteError(error instanceof Error ? error.message : "Unable to delete this project.");
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete this project.",
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -2030,18 +2611,38 @@ function PortfolioPage() {
         eyebrow="YOUR BEST WORK"
         title="Portfolio"
         description="A few good examples can say more than a thousand words."
-        action={<Button onClick={openNew} disabled={!hasBusinessId || listStatus === "loading"}><Plus size={16} /> Add project</Button>}
+        action={
+          <Button
+            onClick={openNew}
+            disabled={!hasBusinessId || listStatus === "loading"}
+          >
+            <Plus size={16} /> Add project
+          </Button>
+        }
       />
-      {successMessage && <p className="portfolio-message portfolio-success" role="status">{successMessage}</p>}
-      {errorMessage && listStatus !== "error" && <p className="portfolio-message portfolio-error" role="alert">{errorMessage}</p>}
+      {successMessage && (
+        <p className="portfolio-message portfolio-success" role="status">
+          {successMessage}
+        </p>
+      )}
+      {errorMessage && listStatus !== "error" && (
+        <p className="portfolio-message portfolio-error" role="alert">
+          {errorMessage}
+        </p>
+      )}
       {listStatus === "loading" && <PortfolioGridSkeleton />}
       {listStatus === "missing" && (
-        <div className="portfolio-state" role="status">Create or select a business profile before managing portfolio projects.</div>
+        <div className="portfolio-state" role="status">
+          Create or select a business profile before managing portfolio
+          projects.
+        </div>
       )}
       {listStatus === "error" && (
         <div className="portfolio-state" role="alert">
           <p>{errorMessage}</p>
-          <Button variant="outline" onClick={() => void loadProjects()}>Try again</Button>
+          <Button variant="outline" onClick={() => void loadProjects()}>
+            Try again
+          </Button>
         </div>
       )}
       {listStatus === "ready" && data.projects.length > 0 && (
@@ -2051,13 +2652,37 @@ function PortfolioPage() {
               <div className="portfolio-image">
                 <PortfolioCardImage src={project.image} alt={project.title} />
                 <Badge>{project.category || "Uncategorized"}</Badge>
-                {project.isVisible === false && <Badge className="portfolio-hidden-badge">Hidden</Badge>}
+                {project.isVisible === false && (
+                  <Badge className="portfolio-hidden-badge">Hidden</Badge>
+                )}
               </div>
               <CardContent className="portfolio-content">
-                <div><h2>{project.title}</h2><p>{project.caption}</p></div>
+                <div>
+                  <h2>{project.title}</h2>
+                  <p>{project.caption}</p>
+                </div>
                 <div className="item-actions">
-                  <Button variant="ghost" size="icon" aria-label="Edit project" disabled={editingProjectId !== null} onClick={() => void openEdit(project)}><Pencil size={15} /></Button>
-                  <Button variant="ghost" size="icon" aria-label="Delete project" disabled={editingProjectId !== null} onClick={() => { setDeleteError(""); setDeleteTarget(project); }}><Trash2 size={15} /></Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Edit project"
+                    disabled={editingProjectId !== null}
+                    onClick={() => void openEdit(project)}
+                  >
+                    <Pencil size={15} />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Delete project"
+                    disabled={editingProjectId !== null}
+                    onClick={() => {
+                      setDeleteError("");
+                      setDeleteTarget(project);
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -2065,9 +2690,18 @@ function PortfolioPage() {
         </div>
       )}
       {listStatus === "ready" && data.projects.length === 0 && (
-        <EmptyState icon={<FileImage />} title="Your portfolio is waiting" text="Add a project to give people a feel for your craft." action={openNew} />
+        <EmptyState
+          icon={<FileImage />}
+          title="Your portfolio is waiting"
+          text="Add a project to give people a feel for your craft."
+          action={openNew}
+        />
       )}
-      {editingProjectId && <div className="portfolio-state" role="status">Loading project details...</div>}
+      {editingProjectId && (
+        <div className="portfolio-state" role="status">
+          Loading project details...
+        </div>
+      )}
       <ProjectDialog
         open={open}
         onOpenChange={(isOpen) => {
@@ -2090,13 +2724,33 @@ function PortfolioPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete this project?</DialogTitle>
-            <DialogDescription>This will permanently remove “{deleteTarget?.title}” from your portfolio.</DialogDescription>
+            <DialogDescription>
+              This will permanently remove “{deleteTarget?.title}” from your
+              portfolio.
+            </DialogDescription>
           </DialogHeader>
-          {deleteError && <p className="portfolio-message portfolio-error" role="alert">{deleteError}</p>}
+          {deleteError && (
+            <p className="portfolio-message portfolio-error" role="alert">
+              {deleteError}
+            </p>
+          )}
           <div className="dialog-actions">
-            <Button type="button" variant="outline" disabled={isDeleting} onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button type="button" variant="destructive" disabled={isDeleting} onClick={() => void confirmDelete()}>
-              {isDeleting ? "Deleting..." : "Delete project"} <Trash2 size={15} />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={() => void confirmDelete()}
+            >
+              {isDeleting ? "Deleting..." : "Delete project"}{" "}
+              <Trash2 size={15} />
             </Button>
           </div>
         </DialogContent>
@@ -2109,29 +2763,40 @@ function TestimonialsPage() {
   const { data, setData, notify, clearSession } = useProofly();
   const navigate = useNavigate();
   const businessId = data.business.id;
-  const hasBusinessId = typeof businessId === "number" && Number.isSafeInteger(businessId) && businessId > 0;
+  const hasBusinessId =
+    typeof businessId === "number" &&
+    Number.isSafeInteger(businessId) &&
+    businessId > 0;
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
-  const [listStatus, setListStatus] = useState<"loading" | "ready" | "error" | "missing">("loading");
+  const [listStatus, setListStatus] = useState<
+    "loading" | "ready" | "error" | "missing"
+  >("loading");
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Testimonial | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const redirectForUnauthorized = useCallback((error: unknown) => {
-    if (!(error instanceof ApiError) || error.status !== 401) return false;
-    clearSession();
-    navigate("/login", { replace: true });
-    return true;
-  }, [clearSession, navigate]);
+  const redirectForUnauthorized = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof ApiError) || error.status !== 401) return false;
+      clearSession();
+      navigate("/login", { replace: true });
+      return true;
+    },
+    [clearSession, navigate],
+  );
 
-  const syncTestimonials = useCallback((items: Testimonial[]) => {
-    setTestimonials(items);
-    setData((current) => ({
-      ...current,
-      testimonials: items.filter((item) => item.isVisible !== false),
-    }));
-  }, [setData]);
+  const syncTestimonials = useCallback(
+    (items: Testimonial[]) => {
+      setTestimonials(items);
+      setData((current) => ({
+        ...current,
+        testimonials: items.filter((item) => item.isVisible !== false),
+      }));
+    },
+    [setData],
+  );
 
   const loadTestimonials = useCallback(async () => {
     if (!hasBusinessId) {
@@ -2145,18 +2810,26 @@ function TestimonialsPage() {
     setListStatus("loading");
     setErrorMessage("");
     try {
-      const response = await api.get(`/testimonials?business_id=${encodeURIComponent(String(businessId))}`);
+      const response = await api.get(
+        `/testimonials?business_id=${encodeURIComponent(String(businessId))}`,
+      );
       if (!Array.isArray(response) || !response.every(isTestimonialApiRecord)) {
         throw new Error("The testimonials response was incomplete or invalid.");
       }
-      if (response.some((testimonial) => testimonial.business_id !== businessId)) {
-        throw new Error("The testimonials response contains an item from another business.");
+      if (
+        response.some((testimonial) => testimonial.business_id !== businessId)
+      ) {
+        throw new Error(
+          "The testimonials response contains an item from another business.",
+        );
       }
       syncTestimonials(response.map(toTestimonial));
       setListStatus("ready");
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setErrorMessage(error instanceof Error ? error.message : "Unable to load testimonials.");
+      setErrorMessage(
+        error instanceof Error ? error.message : "Unable to load testimonials.",
+      );
       setListStatus("error");
     }
   }, [businessId, hasBusinessId, redirectForUnauthorized, syncTestimonials]);
@@ -2169,7 +2842,9 @@ function TestimonialsPage() {
     setErrorMessage("");
     setSuccessMessage("");
     if (!hasBusinessId) {
-      throw new Error("Create or select a business before adding testimonials.");
+      throw new Error(
+        "Create or select a business before adding testimonials.",
+      );
     }
 
     let createdTestimonial: TestimonialApiRecord | null = null;
@@ -2178,7 +2853,9 @@ function TestimonialsPage() {
       if (editing) {
         const testimonialId = Number(editing.id);
         if (!Number.isSafeInteger(testimonialId) || testimonialId < 1) {
-          throw new Error("This testimonial has an invalid ID and cannot be updated.");
+          throw new Error(
+            "This testimonial has an invalid ID and cannot be updated.",
+          );
         }
         response = await api.put(
           `/testimonials/${testimonialId}`,
@@ -2189,7 +2866,10 @@ function TestimonialsPage() {
           ...toTestimonialPayload(values, false),
           business_id: businessId,
         });
-        if (!isTestimonialApiRecord(response) || response.business_id !== businessId) {
+        if (
+          !isTestimonialApiRecord(response) ||
+          response.business_id !== businessId
+        ) {
           throw new Error("The created testimonial response was invalid.");
         }
         createdTestimonial = response;
@@ -2201,7 +2881,10 @@ function TestimonialsPage() {
         }
       }
 
-      if (!isTestimonialApiRecord(response) || response.business_id !== businessId) {
+      if (
+        !isTestimonialApiRecord(response) ||
+        response.business_id !== businessId
+      ) {
         throw new Error("The saved testimonial response was invalid.");
       }
       const message = editing ? "Testimonial updated." : "Testimonial added.";
@@ -2216,7 +2899,10 @@ function TestimonialsPage() {
         await loadTestimonials();
       }
       if (redirectForUnauthorized(error)) throw error;
-      const message = error instanceof Error ? error.message : "Unable to save this testimonial.";
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to save this testimonial.";
       setErrorMessage(message);
       throw error instanceof Error ? error : new Error(message);
     }
@@ -2229,7 +2915,9 @@ function TestimonialsPage() {
     try {
       const testimonialId = Number(testimonial.id);
       if (!Number.isSafeInteger(testimonialId) || testimonialId < 1) {
-        throw new Error("This testimonial has an invalid ID and cannot be deleted.");
+        throw new Error(
+          "This testimonial has an invalid ID and cannot be deleted.",
+        );
       }
       await api.delete(`/testimonials/${testimonialId}`);
       setSuccessMessage("Testimonial removed.");
@@ -2237,7 +2925,11 @@ function TestimonialsPage() {
       await loadTestimonials();
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setErrorMessage(error instanceof Error ? error.message : "Unable to delete this testimonial.");
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete this testimonial.",
+      );
     } finally {
       setDeletingId(null);
     }
@@ -2256,40 +2948,108 @@ function TestimonialsPage() {
         eyebrow="KIND WORDS"
         title="Testimonials"
         description="The things clients say about working with you matter. Give them a place to live."
-        action={<Button onClick={openNew} disabled={!hasBusinessId || listStatus === "loading"}><Plus size={16} /> Add testimonial</Button>}
+        action={
+          <Button
+            onClick={openNew}
+            disabled={!hasBusinessId || listStatus === "loading"}
+          >
+            <Plus size={16} /> Add testimonial
+          </Button>
+        }
       />
       {listStatus === "loading" && <TestimonialGridSkeleton />}
-      {listStatus === "missing" && <p className="testimonial-message testimonial-error" role="status">Save a business profile before managing testimonials.</p>}
+      {listStatus === "missing" && (
+        <p className="testimonial-message testimonial-error" role="status">
+          Save a business profile before managing testimonials.
+        </p>
+      )}
       {listStatus === "error" && (
         <div className="testimonial-state testimonial-state-error" role="alert">
           <p>{errorMessage}</p>
-          <Button variant="outline" onClick={() => void loadTestimonials()}>Try again</Button>
+          <Button variant="outline" onClick={() => void loadTestimonials()}>
+            Try again
+          </Button>
         </div>
       )}
-      {successMessage && <p className="testimonial-message testimonial-success" role="status">{successMessage}</p>}
-      {errorMessage && listStatus !== "error" && <p className="testimonial-message testimonial-error" role="alert">{errorMessage}</p>}
+      {successMessage && (
+        <p className="testimonial-message testimonial-success" role="status">
+          {successMessage}
+        </p>
+      )}
+      {errorMessage && listStatus !== "error" && (
+        <p className="testimonial-message testimonial-error" role="alert">
+          {errorMessage}
+        </p>
+      )}
       {listStatus === "ready" && testimonials.length > 0 ? (
-        <div className="testimonial-grid">{testimonials.map((item) => <Card className="review-card" key={item.id}>
-          <CardContent>
-            <div className="testimonial-card-heading">
-              <div className="review-stars">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={15} fill={i < item.rating ? "currentColor" : "none"} />)}</div>
-              {item.isVisible === false && <Badge className="testimonial-hidden-badge">Hidden</Badge>}
-            </div>
-            <blockquote>“{item.review}”</blockquote>
-            <div className="review-byline">
-              <span className={`lead-avatar ${item.photoUrl ? "testimonial-avatar-image" : ""}`}>
-                {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.name.slice(0, 1)}
-              </span>
-              <span><strong>{item.name}</strong>{item.role && <small>{item.role}</small>}</span>
-              <div className="item-actions">
-                <Button variant="ghost" size="icon" aria-label="Edit testimonial" disabled={deletingId !== null} onClick={() => { setEditing(item); setOpen(true); }}><Pencil size={15} /></Button>
-                <Button variant="ghost" size="icon" aria-label="Delete testimonial" disabled={deletingId !== null} onClick={() => void remove(item)}><Trash2 size={15} /></Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>)}</div>
+        <div className="testimonial-grid">
+          {testimonials.map((item) => (
+            <Card className="review-card" key={item.id}>
+              <CardContent>
+                <div className="testimonial-card-heading">
+                  <div className="review-stars">
+                    {Array.from({ length: 5 }, (_, i) => (
+                      <Star
+                        key={i}
+                        size={15}
+                        fill={i < item.rating ? "currentColor" : "none"}
+                      />
+                    ))}
+                  </div>
+                  {item.isVisible === false && (
+                    <Badge className="testimonial-hidden-badge">Hidden</Badge>
+                  )}
+                </div>
+                <blockquote>“{item.review}”</blockquote>
+                <div className="review-byline">
+                  <span
+                    className={`lead-avatar ${item.photoUrl ? "testimonial-avatar-image" : ""}`}
+                  >
+                    {item.photoUrl ? (
+                      <img src={item.photoUrl} alt="" />
+                    ) : (
+                      item.name.slice(0, 1)
+                    )}
+                  </span>
+                  <span>
+                    <strong>{item.name}</strong>
+                    {item.role && <small>{item.role}</small>}
+                  </span>
+                  <div className="item-actions">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Edit testimonial"
+                      disabled={deletingId !== null}
+                      onClick={() => {
+                        setEditing(item);
+                        setOpen(true);
+                      }}
+                    >
+                      <Pencil size={15} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Delete testimonial"
+                      disabled={deletingId !== null}
+                      onClick={() => void remove(item)}
+                    >
+                      <Trash2 size={15} />
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       ) : listStatus === "ready" ? (
-        <EmptyState icon={<Star />} title="Add your first kind word" text="A genuine client review helps new people feel good about getting in touch." action={openNew} />
+        <EmptyState
+          icon={<Star />}
+          title="Add your first kind word"
+          text="A genuine client review helps new people feel good about getting in touch."
+          action={openNew}
+        />
       ) : null}
       <TestimonialDialog
         open={open}
@@ -2308,24 +3068,34 @@ function EnquiriesPage() {
   const { data, notify, clearSession } = useProofly();
   const navigate = useNavigate();
   const businessId = data.business.id;
-  const hasBusinessId = typeof businessId === "number" && Number.isSafeInteger(businessId) && businessId > 0;
+  const hasBusinessId =
+    typeof businessId === "number" &&
+    Number.isSafeInteger(businessId) &&
+    businessId > 0;
   const [enquiries, setEnquiries] = useState<DashboardEnquiry[]>([]);
-  const [listStatus, setListStatus] = useState<"loading" | "ready" | "error" | "missing">("loading");
+  const [listStatus, setListStatus] = useState<
+    "loading" | "ready" | "error" | "missing"
+  >("loading");
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<DashboardEnquiry | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DashboardEnquiry | null>(
+    null,
+  );
   const [deleteError, setDeleteError] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const redirectForUnauthorized = useCallback((error: unknown) => {
-    if (!(error instanceof ApiError) || error.status !== 401) return false;
-    clearSession();
-    navigate("/login", { replace: true });
-    return true;
-  }, [clearSession, navigate]);
+  const redirectForUnauthorized = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof ApiError) || error.status !== 401) return false;
+      clearSession();
+      navigate("/login", { replace: true });
+      return true;
+    },
+    [clearSession, navigate],
+  );
 
   const loadEnquiries = useCallback(async () => {
     if (!hasBusinessId) {
@@ -2339,18 +3109,24 @@ function EnquiriesPage() {
     setListStatus("loading");
     setErrorMessage("");
     try {
-      const response = await api.get(`/enquiries?business_id=${encodeURIComponent(String(businessId))}`);
+      const response = await api.get(
+        `/enquiries?business_id=${encodeURIComponent(String(businessId))}`,
+      );
       if (!Array.isArray(response) || !response.every(isEnquiryApiRecord)) {
         throw new Error("The enquiries response was incomplete or invalid.");
       }
       if (response.some((enquiry) => enquiry.business_id !== businessId)) {
-        throw new Error("The enquiries response contains an item from another business.");
+        throw new Error(
+          "The enquiries response contains an item from another business.",
+        );
       }
       setEnquiries(response.map(toDashboardEnquiry));
       setListStatus("ready");
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setErrorMessage(error instanceof Error ? error.message : "Unable to load enquiries.");
+      setErrorMessage(
+        error instanceof Error ? error.message : "Unable to load enquiries.",
+      );
       setListStatus("error");
     }
   }, [businessId, hasBusinessId, redirectForUnauthorized]);
@@ -2366,10 +3142,16 @@ function EnquiriesPage() {
     try {
       const enquiryId = Number(id);
       if (!Number.isSafeInteger(enquiryId) || enquiryId < 1) {
-        throw new Error("This enquiry has an invalid ID and cannot be updated.");
+        throw new Error(
+          "This enquiry has an invalid ID and cannot be updated.",
+        );
       }
       const response = await api.patch(`/enquiries/${enquiryId}`, { status });
-      if (!isEnquiryApiRecord(response) || response.business_id !== businessId || response.status !== status) {
+      if (
+        !isEnquiryApiRecord(response) ||
+        response.business_id !== businessId ||
+        response.status !== status
+      ) {
         throw new Error("The updated enquiry response was invalid.");
       }
       setSuccessMessage("Enquiry status updated.");
@@ -2377,7 +3159,11 @@ function EnquiriesPage() {
       await loadEnquiries();
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setErrorMessage(error instanceof Error ? error.message : "Unable to update enquiry status.");
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to update enquiry status.",
+      );
     } finally {
       setUpdatingId(null);
     }
@@ -2390,7 +3176,9 @@ function EnquiriesPage() {
     try {
       const enquiryId = Number(deleteTarget.id);
       if (!Number.isSafeInteger(enquiryId) || enquiryId < 1) {
-        throw new Error("This enquiry has an invalid ID and cannot be deleted.");
+        throw new Error(
+          "This enquiry has an invalid ID and cannot be deleted.",
+        );
       }
       await api.delete(`/enquiries/${enquiryId}`);
       setDeleteTarget(null);
@@ -2399,52 +3187,176 @@ function EnquiriesPage() {
       await loadEnquiries();
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setDeleteError(error instanceof Error ? error.message : "Unable to delete this enquiry.");
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete this enquiry.",
+      );
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const filtered = enquiries.filter((enquiry) =>
-    (filter === "All" || enquiry.status === filter) &&
-    `${enquiry.name} ${enquiry.email} ${enquiry.phone} ${enquiry.message}`.toLowerCase().includes(search.toLowerCase()),
+  const filtered = enquiries.filter(
+    (enquiry) =>
+      (filter === "All" || enquiry.status === filter) &&
+      `${enquiry.name} ${enquiry.email} ${enquiry.phone} ${enquiry.message}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
   );
   const statuses: DashboardEnquiryStatus[] = ["new", "contacted", "completed"];
 
   return (
-    <div className="page-stack">
-      <PageHeading eyebrow="NEW CONNECTIONS" title="Enquiries" description="Every good project starts with a conversation." action={listStatus === "loading" ? <Skeleton className="skeleton-heading-action" /> : listStatus === "ready" ? <Badge className="enquiry-total"><MessageCircle size={13} /> {enquiries.length} conversations</Badge> : undefined} />
+    <div className="page-stack enquiries-page">
+      <PageHeading
+        eyebrow="NEW CONNECTIONS"
+        title="Enquiries"
+        description="Every good project starts with a conversation."
+        action={
+          listStatus === "loading" ? (
+            <Skeleton className="skeleton-heading-action" />
+          ) : listStatus === "ready" ? (
+            <Badge className="enquiry-total">
+              <MessageCircle size={13} /> {enquiries.length} conversations
+            </Badge>
+          ) : undefined
+        }
+      />
       {listStatus === "loading" && <EnquiryListSkeleton />}
-      {listStatus === "missing" && <div className="enquiry-state" role="status">Save a business profile before viewing enquiries.</div>}
+      {listStatus === "missing" && (
+        <div className="enquiry-state" role="status">
+          Save a business profile before viewing enquiries.
+        </div>
+      )}
       {listStatus === "error" && (
         <div className="enquiry-state enquiry-state-error" role="alert">
           <p>{errorMessage}</p>
-          <Button variant="outline" onClick={() => void loadEnquiries()}>Try again</Button>
+          <Button variant="outline" onClick={() => void loadEnquiries()}>
+            Try again
+          </Button>
         </div>
       )}
-      {successMessage && <p className="enquiry-feedback enquiry-success" role="status">{successMessage}</p>}
-      {errorMessage && listStatus !== "error" && <p className="enquiry-feedback enquiry-error" role="alert">{errorMessage}</p>}
+      {successMessage && (
+        <p className="enquiry-feedback enquiry-success" role="status">
+          {successMessage}
+        </p>
+      )}
+      {errorMessage && listStatus !== "error" && (
+        <p className="enquiry-feedback enquiry-error" role="alert">
+          {errorMessage}
+        </p>
+      )}
       <div className="collection-toolbar">
-        <div className="filter-tabs">{["All", ...statuses].map((item) => <button key={item} className={filter === item ? "active" : ""} onClick={() => setFilter(item)}>{item === "All" ? "All" : `${item[0].toUpperCase()}${item.slice(1)}`}{listStatus === "ready" && item === "All" && <span>{enquiries.length}</span>}{listStatus === "ready" && item === "new" && <span>{enquiries.filter((enquiry) => enquiry.status === "new").length}</span>}</button>)}</div>
-        <label className="search-field"><Search size={16} /><input placeholder="Search enquiries" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <div className="filter-tabs">
+          {["All", ...statuses].map((item) => (
+            <button
+              key={item}
+              className={filter === item ? "active" : ""}
+              onClick={() => setFilter(item)}
+            >
+              {item === "All"
+                ? "All"
+                : `${item[0].toUpperCase()}${item.slice(1)}`}
+              {listStatus === "ready" && item === "All" && (
+                <span>{enquiries.length}</span>
+              )}
+              {listStatus === "ready" && item === "new" && (
+                <span>
+                  {
+                    enquiries.filter((enquiry) => enquiry.status === "new")
+                      .length
+                  }
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <label className="search-field">
+          <Search size={16} />
+          <input
+            placeholder="Search enquiries"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
       </div>
       <div className="enquiry-list">
-        {listStatus === "ready" && filtered.map((enquiry) => <Card className="enquiry-card" key={enquiry.id}>
-          <div className="enquiry-avatar">{enquiry.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div>
-          <div className="enquiry-main">
-            <div className="enquiry-title"><h2>{enquiry.name}</h2><Badge className={`lead-status ${enquiry.status}`}>{`${enquiry.status[0].toUpperCase()}${enquiry.status.slice(1)}`}</Badge></div>
-            <p className="enquiry-message">{enquiry.message}</p>
-            <div className="enquiry-meta">{enquiry.email && <a href={`mailto:${enquiry.email}`}><Mail size={14} />{enquiry.email}</a>}{enquiry.phone && <a href={`tel:${enquiry.phone}`}><MessageCircle size={14} />{enquiry.phone}</a>}</div>
-          </div>
-          <div className="enquiry-management">
-            <label className="status-select-label"><span>Update status</span><select value={enquiry.status} disabled={updatingId !== null || isDeleting} onChange={(event) => {
-              const status = event.target.value;
-              if (isDashboardEnquiryStatus(status)) void updateStatus(enquiry.id, status);
-            }}>{statuses.map((status) => <option key={status} value={status}>{`${status[0].toUpperCase()}${status.slice(1)}`}</option>)}</select></label>
-            <Button variant="ghost" size="icon" aria-label={`Delete enquiry from ${enquiry.name}`} disabled={updatingId !== null || isDeleting} onClick={() => { setDeleteError(""); setDeleteTarget(enquiry); }}><Trash2 size={15} /></Button>
-          </div>
-        </Card>)}
-        {listStatus === "ready" && filtered.length === 0 && <EmptyState icon={<MessageCircle />} title="No enquiries found" text={enquiries.length ? "Try another search or status filter." : "When someone sends a note from your public page, it will land here."} />}
+        {listStatus === "ready" &&
+          filtered.map((enquiry) => (
+            <Card className="enquiry-card" key={enquiry.id}>
+              <div className="enquiry-avatar">
+                {enquiry.name
+                  .split(" ")
+                  .map((part) => part[0])
+                  .slice(0, 2)
+                  .join("")}
+              </div>
+              <div className="enquiry-main">
+                <div className="enquiry-title">
+                  <h2>{enquiry.name}</h2>
+                  <Badge
+                    className={`lead-status ${enquiry.status}`}
+                  >{`${enquiry.status[0].toUpperCase()}${enquiry.status.slice(1)}`}</Badge>
+                </div>
+                <p className="enquiry-message">{enquiry.message}</p>
+                <div className="enquiry-meta">
+                  {enquiry.email && (
+                    <a href={`mailto:${enquiry.email}`}>
+                      <Mail size={14} />
+                      {enquiry.email}
+                    </a>
+                  )}
+                  {enquiry.phone && (
+                    <a href={`tel:${enquiry.phone}`}>
+                      <MessageCircle size={14} />
+                      {enquiry.phone}
+                    </a>
+                  )}
+                </div>
+              </div>
+              <div className="enquiry-management">
+                <label className="status-select-label">
+                  <span>Update status</span>
+                  <DropdownSelect
+                    ariaLabel="Update status"
+                    value={enquiry.status}
+                    disabled={updatingId !== null || isDeleting}
+                    options={statuses.map((status) => ({
+                      value: status,
+                      label: `${status[0].toUpperCase()}${status.slice(1)}`,
+                    }))}
+                    onValueChange={(status) =>
+                      void updateStatus(enquiry.id, status)
+                    }
+                  />
+                </label>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="enquiry-delete-button"
+                  aria-label={`Delete enquiry from ${enquiry.name}`}
+                  disabled={updatingId !== null || isDeleting}
+                  onClick={() => {
+                    setDeleteError("");
+                    setDeleteTarget(enquiry);
+                  }}
+                >
+                  <Trash2 size={15} />
+                </Button>
+              </div>
+            </Card>
+          ))}
+        {listStatus === "ready" && filtered.length === 0 && (
+          <EmptyState
+            icon={<MessageCircle />}
+            title="No enquiries found"
+            text={
+              enquiries.length
+                ? "Try another search or status filter."
+                : "When someone sends a note from your public page, it will land here."
+            }
+          />
+        )}
       </div>
       <Dialog
         open={deleteTarget !== null}
@@ -2458,13 +3370,33 @@ function EnquiriesPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete this enquiry?</DialogTitle>
-            <DialogDescription>This will permanently remove the enquiry from {deleteTarget?.name}.</DialogDescription>
+            <DialogDescription>
+              This will permanently remove the enquiry from {deleteTarget?.name}
+              .
+            </DialogDescription>
           </DialogHeader>
-          {deleteError && <p className="enquiry-feedback enquiry-error" role="alert">{deleteError}</p>}
+          {deleteError && (
+            <p className="enquiry-feedback enquiry-error" role="alert">
+              {deleteError}
+            </p>
+          )}
           <div className="dialog-actions">
-            <Button type="button" variant="outline" disabled={isDeleting} onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button type="button" variant="destructive" disabled={isDeleting} onClick={() => void confirmDelete()}>
-              {isDeleting ? "Deleting..." : "Delete enquiry"} <Trash2 size={15} />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={() => void confirmDelete()}
+            >
+              {isDeleting ? "Deleting..." : "Delete enquiry"}{" "}
+              <Trash2 size={15} />
             </Button>
           </div>
         </DialogContent>
@@ -2476,26 +3408,67 @@ function EnquiriesPage() {
 function HelpPage() {
   const { open } = useFeedback();
   return (
-    <div className="page-stack">
+    <div className="page-stack help-page">
       <PageHeading
         eyebrow="SUPPORT"
         title="Help & support"
         description="Tell us what broke, or what you’d like to see next."
       />
-      <Card className="settings-card">
-        <CardHeader>
-          <CardTitle>Send feedback</CardTitle>
-          <p>A bug report and a feature idea both land with the team.</p>
-        </CardHeader>
-        <CardContent className="help-support-actions">
-          <Button type="button" variant="accent" onClick={() => open({ category: "bug_report", source: "help" })}>
-            <Bug size={16} /> Report a bug
+      <section className="help-options-grid" aria-label="Support options">
+        <Card className="help-option-card help-option-bug">
+          <div className="help-option-icon" aria-hidden="true">
+            <Bug size={21} />
+          </div>
+          <div className="help-option-copy">
+            <span className="help-option-kicker">TROUBLESHOOTING</span>
+            <h2>Something not working?</h2>
+            <p>
+              Let us know what you expected and what happened. A few details
+              help us investigate faster.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="accent"
+            onClick={() => open({ category: "bug_report", source: "help" })}
+          >
+            <Bug size={16} /> Report a bug <ArrowRight size={15} />
           </Button>
-          <Button type="button" variant="outline" onClick={() => open({ category: "feature_request", source: "help" })}>
-            <Lightbulb size={16} /> Request a feature
+        </Card>
+        <Card className="help-option-card help-option-feature">
+          <div className="help-option-icon" aria-hidden="true">
+            <Lightbulb size={21} />
+          </div>
+          <div className="help-option-copy">
+            <span className="help-option-kicker">IDEAS & REQUESTS</span>
+            <h2>Help shape what’s next</h2>
+            <p>
+              Share a feature idea or tell us how Proofly could fit your
+              business even better.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              open({ category: "feature_request", source: "help" })
+            }
+          >
+            <Lightbulb size={16} /> Request a feature <ArrowRight size={15} />
           </Button>
-          <a className="help-support-mail" href="mailto:hello@proofly.page">Email hello@proofly.page</a>
-        </CardContent>
+        </Card>
+      </section>
+      <Card className="help-contact-card">
+        <div className="help-contact-icon" aria-hidden="true">
+          <Mail size={19} />
+        </div>
+        <div className="help-contact-copy">
+          <h2>Prefer email?</h2>
+          <p>Reach the team directly and tell us how we can help.</p>
+        </div>
+        <a className="help-contact-link" href="mailto:hello@proofly.page">
+          hello@proofly.page <ArrowUpRight size={16} />
+        </a>
       </Card>
     </div>
   );
@@ -2504,74 +3477,284 @@ function HelpPage() {
 function SettingsPage() {
   const { data, setData, notify, userEmail } = useProofly();
   const updateSetting = (key: keyof typeof data.settings, value: boolean) => {
-    setData((current) => ({ ...current, settings: { ...current.settings, [key]: value } }));
+    setData((current) => ({
+      ...current,
+      settings: { ...current.settings, [key]: value },
+    }));
     notify("Your preference has been saved.");
   };
   return (
-    <div className="page-stack">
-      <PageHeading eyebrow="PREFERENCES" title="Settings" description="A few small choices for how your Proofly works." />
+    <div className="page-stack settings-page">
+      <PageHeading
+        eyebrow="PREFERENCES"
+        title="Settings"
+        description="A few small choices for how your Prooflynk works."
+      />
       <Card className="settings-card">
-        <CardHeader><CardTitle>Your account</CardTitle><p>This is the email associated with your Proofly account.</p></CardHeader>
+        <CardHeader>
+          <CardTitle>Your account</CardTitle>
+          <p>This is the email associated with your Prooflynk account.</p>
+        </CardHeader>
         <CardContent>
-          <div className="setting-row"><div className="setting-avatar">{userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A"}</div><div><strong>{userEmail}</strong><small>Account email</small></div></div>
-          <div className="account-page-links">
-            <Link to="/app/profile">Profile and password</Link>
-            <Link to="/app/sessions">Active sessions</Link>
-          </div>
-          <div className="setting-row theme-setting-row">
-            <div>
-              <strong>Appearance</strong>
-              <small>Switch between light and dark dashboard themes.</small>
+          <div className="setting-row">
+            <div className="setting-avatar">
+              {userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A"}
             </div>
-            <ThemeToggle className="theme-toggle-labeled" showLabel />
+            <div>
+              <strong>{userEmail}</strong>
+              <small>Account email</small>
+            </div>
           </div>
-          <SettingToggle title="Enquiry email alerts" description="Get a note when a new client reaches out." checked={data.settings.emailAlerts} onChange={(value) => updateSetting("emailAlerts", value)} />
-          <SettingToggle title="Search engine visibility" description="Allow search engines to index your public page." checked={data.settings.searchIndexing} onChange={(value) => updateSetting("searchIndexing", value)} />
+          <div className="account-page-links">
+            <p>
+              {" "}
+              <Link to="/app/profile">Profile and password</Link>
+            </p>
+            <p>
+              <Link to="/app/sessions">Active sessions</Link>
+            </p>
+          </div>
+          <section className="appearance-section">
+            <div className="appearance-heading">
+              <h3>Appearance</h3>
+              <p>Personalize how your workspace looks and feels.</p>
+            </div>
+
+            <ThemeToggle className="theme-toggle-preview" showLabel />
+
+            <p className="appearance-note">
+              <Info size={15} />
+              Your theme preference only affects your workspace.
+            </p>
+          </section>
+          <SettingToggle
+            title="Enquiry email alerts"
+            description="Get a note when a new client reaches out."
+            checked={data.settings.emailAlerts}
+            onChange={(value) => updateSetting("emailAlerts", value)}
+          />
+          <SettingToggle
+            title="Search engine visibility"
+            description="Allow search engines to index your public page."
+            checked={data.settings.searchIndexing}
+            onChange={(value) => updateSetting("searchIndexing", value)}
+          />
         </CardContent>
       </Card>
     </div>
   );
 }
 
-function SettingToggle({ title, description, checked, onChange }: { title: string; description: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return <label className="setting-toggle"><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span className={`switch ${checked ? "switch-on" : ""}`}><i /></span></label>;
+function SettingToggle({
+  title,
+  description,
+  checked,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label className="setting-toggle">
+      <span>
+        <strong>{title}</strong>
+        <small>{description}</small>
+      </span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span className={`switch ${checked ? "switch-on" : ""}`}>
+        <i />
+      </span>
+    </label>
+  );
 }
 
-function Field({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
-  return <label className={`form-field ${className}`}><span>{label}</span>{children}</label>;
+function Field({
+  label,
+  children,
+  className = "",
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`form-field ${className}`}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
 }
 
 function BusinessEditorSkeleton() {
   return (
-    <div className="editor-layout" role="status" aria-label="Loading business profile">
+    <div
+      className="editor-layout"
+      role="status"
+      aria-label="Loading business profile"
+    >
       <div className="editor-main">
-        <Card><CardContent className="business-skeleton-fields">{Array.from({ length: 7 }, (_, index) => <span key={index}><Skeleton className="skeleton-field-label" /><Skeleton className="skeleton-field-input" /></span>)}</CardContent></Card>
-        <Card><CardContent className="business-skeleton-fields">{Array.from({ length: 5 }, (_, index) => <span key={index}><Skeleton className="skeleton-field-label" /><Skeleton className="skeleton-field-input" /></span>)}</CardContent></Card>
-        <Card><CardContent className="business-skeleton-images"><span><Skeleton className="skeleton-field-label" /><Skeleton className="skeleton-business-image" /></span><span><Skeleton className="skeleton-field-label" /><Skeleton className="skeleton-business-image skeleton-business-cover" /></span></CardContent></Card>
+        <Card>
+          <CardContent className="business-skeleton-fields">
+            {Array.from({ length: 7 }, (_, index) => (
+              <span key={index}>
+                <Skeleton className="skeleton-field-label" />
+                <Skeleton className="skeleton-field-input" />
+              </span>
+            ))}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="business-skeleton-fields">
+            {Array.from({ length: 5 }, (_, index) => (
+              <span key={index}>
+                <Skeleton className="skeleton-field-label" />
+                <Skeleton className="skeleton-field-input" />
+              </span>
+            ))}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="business-skeleton-images">
+            <span>
+              <Skeleton className="skeleton-field-label" />
+              <Skeleton className="skeleton-business-image" />
+            </span>
+            <span>
+              <Skeleton className="skeleton-field-label" />
+              <Skeleton className="skeleton-business-image skeleton-business-cover" />
+            </span>
+          </CardContent>
+        </Card>
       </div>
-      <aside className="editor-aside"><Card><CardContent className="business-skeleton-fields"><Skeleton className="skeleton-card-title" /><Skeleton className="skeleton-card-copy" /><Skeleton className="skeleton-published-actions" /></CardContent></Card></aside>
+      <aside className="editor-aside">
+        <Card>
+          <CardContent className="business-skeleton-fields">
+            <Skeleton className="skeleton-card-title" />
+            <Skeleton className="skeleton-card-copy" />
+            <Skeleton className="skeleton-published-actions" />
+          </CardContent>
+        </Card>
+      </aside>
     </div>
   );
 }
 
 function ProductGridSkeleton() {
-  return <div className="offering-grid" role="status" aria-label="Loading products">{Array.from({ length: 3 }, (_, index) => <Card className="offering-card skeleton-collection-card" key={index}><Skeleton className="skeleton-offering-image" /><CardContent className="offering-content"><Skeleton className="skeleton-card-title" /><Skeleton className="skeleton-line" /><Skeleton className="skeleton-line skeleton-line-short" /><Skeleton className="skeleton-product-price" /><Skeleton className="skeleton-published-actions" /></CardContent></Card>)}</div>;
+  return (
+    <div className="offering-grid" role="status" aria-label="Loading products">
+      {Array.from({ length: 3 }, (_, index) => (
+        <Card className="offering-card skeleton-collection-card" key={index}>
+          <Skeleton className="skeleton-offering-image" />
+          <CardContent className="offering-content">
+            <Skeleton className="skeleton-card-title" />
+            <Skeleton className="skeleton-line" />
+            <Skeleton className="skeleton-line skeleton-line-short" />
+            <Skeleton className="skeleton-product-price" />
+            <Skeleton className="skeleton-published-actions" />
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
 }
 
 function PortfolioGridSkeleton() {
-  return <div className="portfolio-grid" role="status" aria-label="Loading portfolio projects">{Array.from({ length: 3 }, (_, index) => <Card className="portfolio-card skeleton-collection-card" key={index}><Skeleton className="skeleton-portfolio-image" /><CardContent className="portfolio-content"><div><Skeleton className="skeleton-card-title" /><Skeleton className="skeleton-line" /><Skeleton className="skeleton-line skeleton-line-short" /></div></CardContent></Card>)}</div>;
+  return (
+    <div
+      className="portfolio-grid"
+      role="status"
+      aria-label="Loading portfolio projects"
+    >
+      {Array.from({ length: 3 }, (_, index) => (
+        <Card className="portfolio-card skeleton-collection-card" key={index}>
+          <Skeleton className="skeleton-portfolio-image" />
+          <CardContent className="portfolio-content">
+            <div>
+              <Skeleton className="skeleton-card-title" />
+              <Skeleton className="skeleton-line" />
+              <Skeleton className="skeleton-line skeleton-line-short" />
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
 }
 
 function TestimonialGridSkeleton() {
-  return <div className="testimonial-grid" role="status" aria-label="Loading testimonials">{Array.from({ length: 3 }, (_, index) => <Card className="review-card" key={index}><CardContent><Skeleton className="skeleton-rating" /><Skeleton className="skeleton-review-line" /><Skeleton className="skeleton-review-line" /><div className="review-byline"><Skeleton className="skeleton-avatar" /><span><Skeleton className="skeleton-line" /><Skeleton className="skeleton-line skeleton-line-short" /></span></div></CardContent></Card>)}</div>;
+  return (
+    <div
+      className="testimonial-grid"
+      role="status"
+      aria-label="Loading testimonials"
+    >
+      {Array.from({ length: 3 }, (_, index) => (
+        <Card className="review-card" key={index}>
+          <CardContent>
+            <Skeleton className="skeleton-rating" />
+            <Skeleton className="skeleton-review-line" />
+            <Skeleton className="skeleton-review-line" />
+            <div className="review-byline">
+              <Skeleton className="skeleton-avatar" />
+              <span>
+                <Skeleton className="skeleton-line" />
+                <Skeleton className="skeleton-line skeleton-line-short" />
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
 }
 
 function EnquiryListSkeleton() {
-  return <div className="enquiry-list" role="status" aria-label="Loading enquiries">{Array.from({ length: 3 }, (_, index) => <Card className="enquiry-card skeleton-enquiry-card" key={index}><Skeleton className="skeleton-avatar" /><div className="enquiry-main"><Skeleton className="skeleton-card-title" /><Skeleton className="skeleton-line" /><Skeleton className="skeleton-line skeleton-line-short" /></div><Skeleton className="skeleton-status" /></Card>)}</div>;
+  return (
+    <div className="enquiry-list" role="status" aria-label="Loading enquiries">
+      {Array.from({ length: 3 }, (_, index) => (
+        <Card className="enquiry-card skeleton-enquiry-card" key={index}>
+          <Skeleton className="skeleton-avatar" />
+          <div className="enquiry-main">
+            <Skeleton className="skeleton-card-title" />
+            <Skeleton className="skeleton-line" />
+            <Skeleton className="skeleton-line skeleton-line-short" />
+          </div>
+          <Skeleton className="skeleton-status" />
+        </Card>
+      ))}
+    </div>
+  );
 }
 
-function EmptyState({ icon, title, text, action }: { icon: ReactNode; title: string; text: string; action?: () => void }) {
-  return <Card className="empty-state"><span className="empty-icon">{icon}</span><h2>{title}</h2><p>{text}</p>{action && <Button onClick={action}><Plus size={15} /> Add something</Button>}</Card>;
+function EmptyState({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  text: string;
+  action?: () => void;
+}) {
+  return (
+    <Card className="empty-state">
+      <span className="empty-icon">{icon}</span>
+      <h2>{title}</h2>
+      <p>{text}</p>
+      {action && (
+        <Button onClick={action}>
+          <Plus size={15} /> Add something
+        </Button>
+      )}
+    </Card>
+  );
 }
 
 function PortfolioCardImage({ src, alt }: { src: string; alt: string }) {
@@ -2583,7 +3766,11 @@ function PortfolioCardImage({ src, alt }: { src: string; alt: string }) {
 
   if (!src || failed) {
     return (
-      <div className="portfolio-image-placeholder" role="img" aria-label={`${alt}: image unavailable`}>
+      <div
+        className="portfolio-image-placeholder"
+        role="img"
+        aria-label={`${alt}: image unavailable`}
+      >
         <FileImage size={23} aria-hidden="true" />
         <span>Image unavailable</span>
       </div>
@@ -2602,7 +3789,11 @@ function ProductCardImage({ src, alt }: { src: string; alt: string }) {
 
   if (!src || failed) {
     return (
-      <div className="product-image-placeholder" role="img" aria-label={`${alt}: image unavailable`}>
+      <div
+        className="product-image-placeholder"
+        role="img"
+        aria-label={`${alt}: image unavailable`}
+      >
         <FileImage size={23} aria-hidden="true" />
         <span>Image unavailable</span>
       </div>
@@ -2659,11 +3850,15 @@ function ImageField({
     setReading(true);
     onBusyChange?.(true);
     try {
-      onChange(uploadImage ? await uploadImage(file) : await readImageAsDataUrl(file));
+      onChange(
+        uploadImage ? await uploadImage(file) : await readImageAsDataUrl(file),
+      );
       setLocalPreview(null);
     } catch (reason) {
       setLocalPreview(null);
-      setError(reason instanceof Error ? reason.message : "Could not read this image.");
+      setError(
+        reason instanceof Error ? reason.message : "Could not read this image.",
+      );
     } finally {
       setReading(false);
       onBusyChange?.(false);
@@ -2672,39 +3867,126 @@ function ImageField({
   };
   return (
     <div className="image-field">
-      <Input type="url" value={image.startsWith("data:") ? "" : image} onChange={(event) => { setLocalPreview(null); setError(""); onChange(event.target.value); }} placeholder={requireHttps ? "Paste an HTTPS image URL" : "Paste an image URL (optional)"} disabled={reading} />
-      <label className="image-upload-button"><Upload size={13} />{reading ? uploadImage ? "Uploading image…" : "Preparing image…" : image.startsWith("data:") ? "Image selected" : "Choose image"}<input type="file" accept="image/*" onChange={handleFile} disabled={reading} /></label>
-      {showPreview && <div className={`image-field-preview${previewFit === "contain" ? " image-field-preview-contain" : ""}`}>
-        {!previewSource || previewFailed
-          ? <div className="image-preview-placeholder"><FileImage size={20} /><span>{previewSource ? "Image preview unavailable" : "No image selected"}</span></div>
-          : <img src={previewSource} alt={previewAlt} onError={() => setPreviewFailed(true)} />}
-      </div>}
-      {showPreview && image.trim() && !(requireHttps ? isValidHttpsImageUrl(image) : isValidImageUrl(image)) && <span className="image-error" role="alert">{requireHttps ? "Enter a valid HTTPS image URL." : "Enter a valid HTTP or HTTPS image URL."}</span>}
-      {error && <span className="image-error" role="alert">{error}</span>}
-      {allowRemove && image.trim() && <button type="button" className="image-remove-button" disabled={reading} onClick={() => { setLocalPreview(null); setError(""); onChange(""); }}>Remove image</button>}
+      <Input
+        type="url"
+        value={image.startsWith("data:") ? "" : image}
+        onChange={(event) => {
+          setLocalPreview(null);
+          setError("");
+          onChange(event.target.value);
+        }}
+        placeholder={
+          requireHttps
+            ? "Paste an HTTPS image URL"
+            : "Paste an image URL (optional)"
+        }
+        disabled={reading}
+      />
+      <label className="image-upload-button">
+        <Upload size={13} />
+        {reading
+          ? uploadImage
+            ? "Uploading image…"
+            : "Preparing image…"
+          : image.startsWith("data:")
+            ? "Image selected"
+            : "Choose image"}
+        <input
+          type="file"
+          accept="image/*"
+          onChange={handleFile}
+          disabled={reading}
+        />
+      </label>
+      {showPreview && (
+        <div
+          className={`image-field-preview${previewFit === "contain" ? " image-field-preview-contain" : ""}`}
+        >
+          {!previewSource || previewFailed ? (
+            <div className="image-preview-placeholder">
+              <FileImage size={20} />
+              <span>
+                {previewSource
+                  ? "Image preview unavailable"
+                  : "No image selected"}
+              </span>
+            </div>
+          ) : (
+            <img
+              src={previewSource}
+              alt={previewAlt}
+              onError={() => setPreviewFailed(true)}
+            />
+          )}
+        </div>
+      )}
+      {showPreview &&
+        image.trim() &&
+        !(requireHttps
+          ? isValidHttpsImageUrl(image)
+          : isValidImageUrl(image)) && (
+          <span className="image-error" role="alert">
+            {requireHttps
+              ? "Enter a valid HTTPS image URL."
+              : "Enter a valid HTTP or HTTPS image URL."}
+          </span>
+        )}
+      {error && (
+        <span className="image-error" role="alert">
+          {error}
+        </span>
+      )}
+      {allowRemove && image.trim() && (
+        <button
+          type="button"
+          className="image-remove-button"
+          disabled={reading}
+          onClick={() => {
+            setLocalPreview(null);
+            setError("");
+            onChange("");
+          }}
+        >
+          Remove image
+        </button>
+      )}
     </div>
   );
 }
 
-function OfferDialog({ open, onOpenChange, initial, onSave, uploadImage }: { open: boolean; onOpenChange: (open: boolean) => void; initial: Offering | null; onSave: (values: Omit<Offering, "id">) => void | Promise<void>; uploadImage: (file: File) => Promise<string> }) {
+function OfferDialog({
+  open,
+  onOpenChange,
+  initial,
+  onSave,
+  uploadImage,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  initial: Offering | null;
+  onSave: (values: Omit<Offering, "id">) => void | Promise<void>;
+  uploadImage: (file: File) => Promise<string>;
+}) {
   const [draft, setDraft] = useState<Omit<Offering, "id">>(emptyOffering);
   const [isSaving, setIsSaving] = useState(false);
   const [isImageUploading, setIsImageUploading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   useEffect(() => {
-    setDraft(initial
-      ? {
-          type: initial.type,
-          title: initial.title,
-          description: initial.description,
-          price: initial.price,
-          currency: initial.currency ?? DEFAULT_CURRENCY,
-          image: initial.image,
-          category: initial.category ?? "",
-          contactUrl: initial.contactUrl ?? "",
-          isVisible: initial.isVisible ?? true,
-        }
-      : emptyOffering);
+    setDraft(
+      initial
+        ? {
+            type: initial.type,
+            title: initial.title,
+            description: initial.description,
+            price: initial.price,
+            currency: initial.currency ?? DEFAULT_CURRENCY,
+            image: initial.image,
+            category: initial.category ?? "",
+            contactUrl: initial.contactUrl ?? "",
+            isVisible: initial.isVisible ?? true,
+          }
+        : emptyOffering,
+    );
     setSubmitError("");
   }, [initial, open]);
 
@@ -2715,73 +3997,224 @@ function OfferDialog({ open, onOpenChange, initial, onSave, uploadImage }: { ope
     try {
       await onSave(draft);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Unable to save this offering.");
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save this offering.",
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
-  return <Dialog open={open} onOpenChange={(isOpen) => { if (!isSaving && !isImageUploading) onOpenChange(isOpen); }}><DialogContent><DialogHeader><DialogTitle>{initial ? `Edit ${draft.type.toLowerCase()}` : draft.type === "Product" ? "Add a product" : "Add an offering"}</DialogTitle><DialogDescription>Give this service or product a clear, friendly introduction.</DialogDescription></DialogHeader><form className="dialog-form" onSubmit={handleSubmit}>
-    <Field label="Type"><select value={draft.type} disabled={Boolean(initial) || isImageUploading} onChange={(event) => {
-      const type = event.target.value as Offering["type"];
-      setDraft({
-        ...draft,
-        type,
-        currency: type === "Product"
-          ? draft.currency ?? DEFAULT_CURRENCY
-          : draft.currency,
-      });
-    }}><option>Service</option><option>Product</option></select></Field>
-    <Field label="Name"><Input required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="e.g. Full-day wedding editorial" /></Field>
-    <Field label="Description"><Textarea rows={3} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="What's included?" /></Field>
-    {draft.type === "Product" && <Field label="Category"><Input value={draft.category ?? ""} onChange={(event) => setDraft({ ...draft, category: event.target.value })} /></Field>}
-    <div className="dialog-two-col"><Field label="Price"><Input required value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} placeholder={draft.type === "Product" ? "25,000" : "₹25,000"} /></Field><Field label="Image"><ImageField image={draft.image} onChange={(image) => setDraft({ ...draft, image })} uploadImage={uploadImage} showPreview={draft.type === "Product"} onBusyChange={setIsImageUploading} /></Field></div>
-    <Field label="Currency">
-      <select
-        value={draft.currency ?? DEFAULT_CURRENCY}
-        onChange={(event) =>
-          setDraft({
-            ...draft,
-            currency: normalizeCurrencyCode(event.target.value),
-          })
-        }
-      >
-        {SUPPORTED_CURRENCIES.map(({ code, label }) => (
-          <option key={code} value={code}>
-            {code} — {label}
-          </option>
-        ))}
-      </select>
-    </Field>
-    {draft.type === "Product" && <>
-      <Field label="Contact URL"><Input type="url" value={draft.contactUrl ?? ""} onChange={(event) => setDraft({ ...draft, contactUrl: event.target.value })} placeholder="https://example.com/contact" /></Field>
-      <label className="switch-row">
-        <span className={`switch ${draft.isVisible !== false ? "switch-on" : ""}`}><i /></span>
-        <input type="checkbox" checked={draft.isVisible !== false} onChange={(event) => setDraft({ ...draft, isVisible: event.target.checked })} />
-        <span><strong>{draft.isVisible === false ? "Hidden from page" : "Visible on page"}</strong><small>Choose whether this product appears on your public page.</small></span>
-      </label>
-    </>}
-    {submitError && <p className="product-message product-error" role="alert">{submitError}</p>}
-    <div className="dialog-actions"><Button type="button" variant="outline" disabled={isSaving || isImageUploading} onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" disabled={isSaving || isImageUploading}>{isImageUploading ? "Uploading image..." : isSaving ? "Saving..." : draft.type === "Product" ? "Save product" : "Save offering"} <ArrowRight size={15} /></Button></div>
-  </form></DialogContent></Dialog>;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isSaving && !isImageUploading) onOpenChange(isOpen);
+      }}
+    >
+      <DialogContent className="offering-dialog-content">
+        <DialogHeader className="offering-dialog-header">
+          <DialogTitle>
+            {initial
+              ? `Edit ${draft.type.toLowerCase()}`
+              : draft.type === "Product"
+                ? "Add a product"
+                : "Add an offering"}
+          </DialogTitle>
+          <DialogDescription className="offering-dialog-description">
+            Give this service or product a clear, friendly introduction.
+          </DialogDescription>
+        </DialogHeader>
+        <form className="dialog-form" onSubmit={handleSubmit}>
+          <Field label="Type">
+            <DropdownSelect
+              ariaLabel="Type"
+              value={draft.type}
+              disabled={Boolean(initial) || isImageUploading}
+              options={[
+                { value: "Service", label: "Service" },
+                { value: "Product", label: "Product" },
+              ]}
+              onValueChange={(type) => {
+                setDraft((current) => ({
+                  ...current,
+                  type,
+                  currency:
+                    type === "Product"
+                      ? current.currency ?? DEFAULT_CURRENCY
+                      : current.currency,
+                }));
+              }}
+            />
+          </Field>
+          <Field label="Name">
+            <Input
+              required
+              value={draft.title}
+              onChange={(event) =>
+                setDraft({ ...draft, title: event.target.value })
+              }
+              placeholder="e.g. Full-day wedding editorial"
+            />
+          </Field>
+          <Field label="Description">
+            <Textarea
+              rows={3}
+              value={draft.description}
+              onChange={(event) =>
+                setDraft({ ...draft, description: event.target.value })
+              }
+              placeholder="What's included?"
+            />
+          </Field>
+          {draft.type === "Product" && (
+            <Field label="Category">
+              <Input
+                value={draft.category ?? ""}
+                onChange={(event) =>
+                  setDraft({ ...draft, category: event.target.value })
+                }
+              />
+            </Field>
+          )}
+          <div className="dialog-two-col">
+            <Field label="Price">
+              <Input
+                required
+                value={draft.price}
+                onChange={(event) =>
+                  setDraft({ ...draft, price: event.target.value })
+                }
+                placeholder={draft.type === "Product" ? "25,000" : "₹25,000"}
+              />
+            </Field>
+            <Field label="Image">
+              <ImageField
+                image={draft.image}
+                onChange={(image) => setDraft({ ...draft, image })}
+                uploadImage={uploadImage}
+                showPreview={draft.type === "Product"}
+                onBusyChange={setIsImageUploading}
+              />
+            </Field>
+          </div>
+          <Field label="Currency">
+            <DropdownSelect
+              ariaLabel="Currency"
+              value={draft.currency ?? DEFAULT_CURRENCY}
+              options={SUPPORTED_CURRENCIES.map(({ code, label }) => ({
+                value: code,
+                label: `${code} — ${label}`,
+              }))}
+              onValueChange={(code) =>
+                setDraft((current) => ({
+                  ...current,
+                  currency: normalizeCurrencyCode(code),
+                }))
+              }
+            />
+          </Field>
+          {draft.type === "Product" && (
+            <>
+              <Field label="Contact URL">
+                <Input
+                  type="url"
+                  value={draft.contactUrl ?? ""}
+                  onChange={(event) =>
+                    setDraft({ ...draft, contactUrl: event.target.value })
+                  }
+                  placeholder="https://example.com/contact"
+                />
+              </Field>
+              <label className="switch-row">
+                <span
+                  className={`switch ${draft.isVisible !== false ? "switch-on" : ""}`}
+                >
+                  <i />
+                </span>
+                <input
+                  type="checkbox"
+                  checked={draft.isVisible !== false}
+                  onChange={(event) =>
+                    setDraft({ ...draft, isVisible: event.target.checked })
+                  }
+                />
+                <span>
+                  <strong>
+                    {draft.isVisible === false
+                      ? "Hidden from page"
+                      : "Visible on page"}
+                  </strong>
+                  <small>
+                    Choose whether this product appears on your public page.
+                  </small>
+                </span>
+              </label>
+            </>
+          )}
+          {submitError && (
+            <p className="product-message product-error" role="alert">
+              {submitError}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving || isImageUploading}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSaving || isImageUploading}>
+              {isImageUploading
+                ? "Uploading image..."
+                : isSaving
+                  ? "Saving..."
+                  : draft.type === "Product"
+                    ? "Save product"
+                    : "Save offering"}{" "}
+              <ArrowRight size={15} />
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
-function ProjectDialog({ open, onOpenChange, initial, onSave, uploadImage }: { open: boolean; onOpenChange: (open: boolean) => void; initial: Project | null; onSave: (values: Omit<Project, "id">) => Promise<void>; uploadImage: (file: File) => Promise<string> }) {
+function ProjectDialog({
+  open,
+  onOpenChange,
+  initial,
+  onSave,
+  uploadImage,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  initial: Project | null;
+  onSave: (values: Omit<Project, "id">) => Promise<void>;
+  uploadImage: (file: File) => Promise<string>;
+}) {
   const [draft, setDraft] = useState<Omit<Project, "id">>(emptyProject);
   const [isSaving, setIsSaving] = useState(false);
   const [isImageUploading, setIsImageUploading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   useEffect(() => {
-    setDraft(initial
-      ? {
-          title: initial.title,
-          category: initial.category,
-          caption: initial.caption,
-          image: initial.image,
-          projectUrl: initial.projectUrl ?? "",
-          isVisible: initial.isVisible ?? true,
-        }
-      : emptyProject);
+    setDraft(
+      initial
+        ? {
+            title: initial.title,
+            category: initial.category,
+            caption: initial.caption,
+            image: initial.image,
+            projectUrl: initial.projectUrl ?? "",
+            isVisible: initial.isVisible ?? true,
+          }
+        : emptyProject,
+    );
     setSubmitError("");
   }, [initial, open]);
 
@@ -2792,29 +4225,144 @@ function ProjectDialog({ open, onOpenChange, initial, onSave, uploadImage }: { o
     try {
       await onSave(draft);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Unable to save this project.");
+      setSubmitError(
+        error instanceof Error ? error.message : "Unable to save this project.",
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
-  return <Dialog open={open} onOpenChange={(isOpen) => { if (!isSaving && !isImageUploading) onOpenChange(isOpen); }}><DialogContent><DialogHeader><DialogTitle>{initial ? "Edit project" : "Add a project"}</DialogTitle><DialogDescription>Give your work a title and a little context.</DialogDescription></DialogHeader><form className="dialog-form" onSubmit={handleSubmit}>
-    <Field label="Project title"><Input required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></Field>
-    <Field label="Category"><select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>{["Wedding", "Commercial", "Editorial", "Portrait", "Other"].map((option) => <option key={option}>{option}</option>)}</select></Field>
-    <Field label="Story or caption"><Textarea rows={3} value={draft.caption} onChange={(event) => setDraft({ ...draft, caption: event.target.value })} /></Field>
-    <Field label="Project image"><ImageField image={draft.image} onChange={(image) => setDraft({ ...draft, image })} uploadImage={uploadImage} showPreview onBusyChange={setIsImageUploading} /></Field>
-    <Field label="Project URL"><Input type="url" value={draft.projectUrl ?? ""} onChange={(event) => setDraft({ ...draft, projectUrl: event.target.value })} placeholder="https://example.com/project" /></Field>
-    <label className="switch-row">
-      <span className={`switch ${draft.isVisible ? "switch-on" : ""}`}><i /></span>
-      <input type="checkbox" checked={draft.isVisible ?? true} onChange={(event) => setDraft({ ...draft, isVisible: event.target.checked })} />
-      <span><strong>{draft.isVisible === false ? "Hidden from page" : "Visible on page"}</strong><small>Choose whether this project appears on your public page.</small></span>
-    </label>
-    {submitError && <p className="portfolio-message portfolio-error" role="alert">{submitError}</p>}
-    <div className="dialog-actions"><Button type="button" variant="outline" disabled={isSaving || isImageUploading} onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" disabled={isSaving || isImageUploading}>{isImageUploading ? "Uploading image..." : isSaving ? "Saving..." : "Save project"} <ArrowRight size={15} /></Button></div>
-  </form></DialogContent></Dialog>;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isSaving && !isImageUploading) onOpenChange(isOpen);
+      }}
+    >
+      <DialogContent className="project-dialog-content">
+        <DialogHeader>
+          <DialogTitle>
+            {initial ? "Edit project" : "Add a project"}
+          </DialogTitle>
+          <DialogDescription>
+            Give your work a title and a little context.
+          </DialogDescription>
+        </DialogHeader>
+        <form className="dialog-form" onSubmit={handleSubmit}>
+          <Field label="Project title">
+            <Input
+              required
+              value={draft.title}
+              onChange={(event) =>
+                setDraft({ ...draft, title: event.target.value })
+              }
+            />
+          </Field>
+          <Field label="Category">
+            <DropdownSelect
+              ariaLabel="Category"
+              value={draft.category}
+              options={[
+                "Wedding",
+                "Commercial",
+                "Editorial",
+                "Portrait",
+                "Other",
+              ].map((category) => ({ value: category, label: category }))}
+              onValueChange={(category) => setDraft({ ...draft, category })}
+            />
+          </Field>
+          <Field label="Story or caption">
+            <Textarea
+              rows={3}
+              value={draft.caption}
+              onChange={(event) =>
+                setDraft({ ...draft, caption: event.target.value })
+              }
+            />
+          </Field>
+          <Field label="Project image">
+            <ImageField
+              image={draft.image}
+              onChange={(image) => setDraft({ ...draft, image })}
+              uploadImage={uploadImage}
+              showPreview
+              onBusyChange={setIsImageUploading}
+            />
+          </Field>
+          <Field label="Project URL">
+            <Input
+              type="url"
+              value={draft.projectUrl ?? ""}
+              onChange={(event) =>
+                setDraft({ ...draft, projectUrl: event.target.value })
+              }
+              placeholder="https://example.com/project"
+            />
+          </Field>
+          <label className="switch-row">
+            <span className={`switch ${draft.isVisible ? "switch-on" : ""}`}>
+              <i />
+            </span>
+            <input
+              type="checkbox"
+              checked={draft.isVisible ?? true}
+              onChange={(event) =>
+                setDraft({ ...draft, isVisible: event.target.checked })
+              }
+            />
+            <span>
+              <strong>
+                {draft.isVisible === false
+                  ? "Hidden from page"
+                  : "Visible on page"}
+              </strong>
+              <small>
+                Choose whether this project appears on your public page.
+              </small>
+            </span>
+          </label>
+          {submitError && (
+            <p className="portfolio-message portfolio-error" role="alert">
+              {submitError}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving || isImageUploading}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSaving || isImageUploading}>
+              {isImageUploading
+                ? "Uploading image..."
+                : isSaving
+                  ? "Saving..."
+                  : "Save project"}{" "}
+              <ArrowRight size={15} />
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
-function TestimonialDialog({ open, onOpenChange, initial, onSave }: { open: boolean; onOpenChange: (open: boolean) => void; initial: Testimonial | null; onSave: (values: Omit<Testimonial, "id" | "date">) => void | Promise<void> }) {
+function TestimonialDialog({
+  open,
+  onOpenChange,
+  initial,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  initial: Testimonial | null;
+  onSave: (values: Omit<Testimonial, "id" | "date">) => void | Promise<void>;
+}) {
   const [draft, setDraft] = useState<Omit<Testimonial, "id" | "date">>({
     name: "",
     role: "",
@@ -2827,16 +4375,25 @@ function TestimonialDialog({ open, onOpenChange, initial, onSave }: { open: bool
   const [submitError, setSubmitError] = useState("");
 
   useEffect(() => {
-    setDraft(initial
-      ? {
-          name: initial.name,
-          role: initial.role,
-          rating: initial.rating,
-          review: initial.review,
-          photoUrl: initial.photoUrl ?? "",
-          isVisible: initial.isVisible ?? true,
-        }
-      : { name: "", role: "", rating: 5, review: "", photoUrl: "", isVisible: true });
+    setDraft(
+      initial
+        ? {
+            name: initial.name,
+            role: initial.role,
+            rating: initial.rating,
+            review: initial.review,
+            photoUrl: initial.photoUrl ?? "",
+            isVisible: initial.isVisible ?? true,
+          }
+        : {
+            name: "",
+            role: "",
+            rating: 5,
+            review: "",
+            photoUrl: "",
+            isVisible: true,
+          },
+    );
     setSubmitError("");
   }, [initial, open]);
 
@@ -2847,27 +4404,139 @@ function TestimonialDialog({ open, onOpenChange, initial, onSave }: { open: bool
     try {
       await onSave(draft);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Unable to save this testimonial.");
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save this testimonial.",
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
-  return <Dialog open={open} onOpenChange={(isOpen) => { if (!isSaving) onOpenChange(isOpen); }}><DialogContent><DialogHeader><DialogTitle>{initial ? "Edit testimonial" : "Add a kind word"}</DialogTitle><DialogDescription>Share a genuine note from someone you’ve worked with.</DialogDescription></DialogHeader><form className="dialog-form" onSubmit={handleSubmit}>
-    <Field label="Client name"><Input required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
-    <Field label="Photo URL"><Input type="url" value={draft.photoUrl ?? ""} onChange={(event) => setDraft({ ...draft, photoUrl: event.target.value })} placeholder="https://example.com/photo.jpg" /></Field>
-    <Field label="Feedback"><Textarea required rows={4} value={draft.review} onChange={(event) => setDraft({ ...draft, review: event.target.value })} /></Field>
-    <Field label="Rating"><select value={draft.rating} onChange={(event) => setDraft({ ...draft, rating: Number(event.target.value) })}>{[5, 4, 3, 2, 1].map((rating) => <option value={rating} key={rating}>{rating} stars</option>)}</select></Field>
-    <label className="switch-row">
-      <span className={`switch ${draft.isVisible !== false ? "switch-on" : ""}`}><i /></span>
-      <input type="checkbox" checked={draft.isVisible !== false} onChange={(event) => setDraft({ ...draft, isVisible: event.target.checked })} />
-      <span><strong>{draft.isVisible === false ? "Hidden from page" : "Visible on page"}</strong><small>Choose whether this testimonial appears on your public page.</small></span>
-    </label>
-    {submitError && <p className="testimonial-message testimonial-error" role="alert">{submitError}</p>}
-    <div className="dialog-actions"><Button type="button" variant="outline" disabled={isSaving} onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" disabled={isSaving}>{isSaving ? "Saving..." : "Save testimonial"} <ArrowRight size={15} /></Button></div>
-  </form></DialogContent></Dialog>;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isSaving) onOpenChange(isOpen);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {initial ? "Edit testimonial" : "Add a kind word"}
+          </DialogTitle>
+          <DialogDescription>
+            Share a genuine note from someone you’ve worked with.
+          </DialogDescription>
+        </DialogHeader>
+        <form className="dialog-form" onSubmit={handleSubmit}>
+          <Field label="Client name">
+            <Input
+              required
+              value={draft.name}
+              onChange={(event) =>
+                setDraft({ ...draft, name: event.target.value })
+              }
+            />
+          </Field>
+          <Field label="Photo URL">
+            <Input
+              type="url"
+              value={draft.photoUrl ?? ""}
+              onChange={(event) =>
+                setDraft({ ...draft, photoUrl: event.target.value })
+              }
+              placeholder="https://example.com/photo.jpg"
+            />
+          </Field>
+          <Field label="Feedback">
+            <Textarea
+              required
+              rows={4}
+              value={draft.review}
+              onChange={(event) =>
+                setDraft({ ...draft, review: event.target.value })
+              }
+            />
+          </Field>
+          <Field label="Rating">
+            <DropdownSelect
+              ariaLabel="Rating"
+              value={String(draft.rating)}
+              options={[5, 4, 3, 2, 1].map((rating) => ({
+                value: String(rating),
+                label: `${rating} stars`,
+              }))}
+              onValueChange={(rating) =>
+                setDraft({ ...draft, rating: Number(rating) })
+              }
+            />
+          </Field>
+          <label className="switch-row">
+            <span
+              className={`switch ${draft.isVisible !== false ? "switch-on" : ""}`}
+            >
+              <i />
+            </span>
+            <input
+              type="checkbox"
+              checked={draft.isVisible !== false}
+              onChange={(event) =>
+                setDraft({ ...draft, isVisible: event.target.checked })
+              }
+            />
+            <span>
+              <strong>
+                {draft.isVisible === false
+                  ? "Hidden from page"
+                  : "Visible on page"}
+              </strong>
+              <small>
+                Choose whether this testimonial appears on your public page.
+              </small>
+            </span>
+          </label>
+          {submitError && (
+            <p className="testimonial-message testimonial-error" role="alert">
+              {submitError}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? "Saving..." : "Save testimonial"}{" "}
+              <ArrowRight size={15} />
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
-const emptyOffering: Omit<Offering, "id"> = { type: "Service", title: "", description: "", price: "", image: "", currency: DEFAULT_CURRENCY };
-const emptyProject: Omit<Project, "id"> = { title: "", category: "Wedding", caption: "", image: "", projectUrl: "", isVisible: true };
-const fallbackImage = "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=80";
+const emptyOffering: Omit<Offering, "id"> = {
+  type: "Service",
+  title: "",
+  description: "",
+  price: "",
+  image: "",
+  currency: DEFAULT_CURRENCY,
+};
+const emptyProject: Omit<Project, "id"> = {
+  title: "",
+  category: "Wedding",
+  caption: "",
+  image: "",
+  projectUrl: "",
+  isVisible: true,
+};
+const fallbackImage =
+  "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=80";

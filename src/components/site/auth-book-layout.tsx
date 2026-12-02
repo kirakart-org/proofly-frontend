@@ -28,13 +28,13 @@ export function AuthBookLayout({ children }: { children: ReactNode }) {
     <dialog ref={ref} className="proofly-auth auth-modal" aria-labelledby="auth-title"
       onCancel={(event) => { event.preventDefault(); close(); }}>
       <div className="auth-layout">
-        <aside className="auth-showcase" aria-label="About Proofly">
-          <Link className="auth-showcase-brand" to="/" replace>proofly</Link>
+        <aside className="auth-showcase" aria-label="About Prooflynk">
+          <Link className="auth-showcase-brand" to="/" replace>Prooflynk</Link>
           <h2>Everything you want to share, <em>in one link.</em></h2>
           <p>Your work. Your brand. Your identity.</p>
           <div className="auth-preview" aria-hidden="true">
             <div className="auth-preview-avatar">P</div>
-            <strong>Your profile</strong><span>proofly / your-name</span>
+            <strong>Your profile</strong><span>Prooflynk / your-name</span>
             <div>My portfolio</div><div>My services</div><div>Contact me</div>
           </div>
         </aside>

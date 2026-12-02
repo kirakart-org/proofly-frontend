@@ -92,7 +92,7 @@ export function usePublicSeo(page: PublicPageContent | null, username: string) {
     const { business } = page;
     const undo: Array<() => void> = [];
     const canonical = getPublicProfileUrl(username) || window.location.href.split("#")[0];
-    const title = `${business.name} | Proofly`;
+    const title = `${business.name} | Prooflynk`;
     const description = truncate(
       business.bio || `${business.name}${business.category ? ` — ${business.category}` : ""}. View products, work and get in touch.`,
       160,
@@ -107,7 +107,7 @@ export function usePublicSeo(page: PublicPageContent | null, username: string) {
 
     upsertMeta({ attr: "name", key: "description" }, description, undo);
     upsertMeta({ attr: "property", key: "og:type" }, "website", undo);
-    upsertMeta({ attr: "property", key: "og:site_name" }, "Proofly", undo);
+    upsertMeta({ attr: "property", key: "og:site_name" }, "Prooflynk", undo);
     upsertMeta({ attr: "property", key: "og:title" }, title, undo);
     upsertMeta({ attr: "property", key: "og:description" }, description, undo);
     upsertMeta({ attr: "property", key: "og:url" }, canonical, undo);

@@ -30,14 +30,16 @@ function PageHeading({
   title,
   description,
   action,
+  className = "",
 }: {
   eyebrow: string;
   title: string;
   description: string;
   action?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="page-heading">
+    <div className={`page-heading ${className}`.trim()}>
       <div>
         <div className="page-eyebrow">{eyebrow}</div>
         <h1>{title}</h1>
@@ -62,6 +64,7 @@ export function ReferralsPage() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
 
   const redirectForUnauthorized = useCallback(
@@ -105,6 +108,21 @@ export function ReferralsPage() {
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Could not copy your referral link.",
+        "error",
+      );
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!summary?.referralCode) return;
+    try {
+      await copyText(summary.referralCode);
+      setCopiedCode(true);
+      notify("Referral code copied.");
+      window.setTimeout(() => setCopiedCode(false), 1800);
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Could not copy your referral code.",
         "error",
       );
     }
@@ -171,20 +189,21 @@ export function ReferralsPage() {
 
   return (
     <div className="page-stack">
-      <section className="referral-hero">
-        <div className="referral-hero-copy">
-          <div className="page-eyebrow">GROW TOGETHER</div>
-          <h1>Grow with Prooflynk</h1>
-          <p>Invite businesses to create their page and earn free Pro access.</p>
-        </div>
-        <div className="referral-hero-highlight">
-          <Gift size={18} />
-          <span>
-            Earn {progress.rewardDaysPerMilestone} days of Pro for every{" "}
-            {REFERRAL_REWARD_TARGET} qualified referrals.
-          </span>
-        </div>
-      </section>
+      <PageHeading
+        className="referral-page-heading"
+        eyebrow="GROW TOGETHER"
+        title="Grow with Prooflynk"
+        description="Invite businesses to create their page and earn free Pro access."
+        action={
+          <div className="referral-hero-highlight">
+            <Gift size={18} />
+            <span>
+              Earn {progress.rewardDaysPerMilestone} days of Pro for every{" "}
+              {REFERRAL_REWARD_TARGET} qualified referrals.
+            </span>
+          </div>
+        }
+      />
 
       <section className="referral-progress-grid">
         <Card className="referral-progress-card">
@@ -255,7 +274,22 @@ export function ReferralsPage() {
               </p>
             )}
             <p className="referral-code-note">
-              Code: <code>{summary.referralCode}</code>
+              Code:{" "}
+              <button
+                type="button"
+                className="referral-code-copy"
+                aria-label={
+                  copiedCode ? "Referral code copied" : "Copy referral code"
+                }
+                onClick={() => void handleCopyCode()}
+              >
+                <code>{summary.referralCode}</code>
+                {copiedCode ? (
+                  <Check size={13} aria-hidden="true" />
+                ) : (
+                  <Copy size={13} aria-hidden="true" />
+                )}
+              </button>
             </p>
           </CardContent>
         </Card>

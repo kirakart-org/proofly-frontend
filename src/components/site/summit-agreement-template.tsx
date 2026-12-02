@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./landing-page-template.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { DropdownSelect } from "../ui/dropdown-select";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -2478,15 +2479,16 @@ function UsersView({
               aria-label="Email to invite"
               autoFocus
             />
-            <select
+            <DropdownSelect
+              ariaLabel="Role"
               value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as SttRole)}
-              aria-label="Role"
-            >
-              <option>Member</option>
-              <option>Manager</option>
-              <option>Admin</option>
-            </select>
+              options={[
+                { value: "Member", label: "Member" },
+                { value: "Manager", label: "Manager" },
+                { value: "Admin", label: "Admin" },
+              ]}
+              onValueChange={setInviteRole}
+            />
             <button
               type="submit"
               className="stt-btn stt-btn-light stt-btn-sm"

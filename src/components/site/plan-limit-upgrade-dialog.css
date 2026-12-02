@@ -1,14 +1,16 @@
 .plan-limit-dialog {
-  --plan-dialog-bg: #ffffff;
-  --plan-dialog-text: #1c1c24;
-  --plan-dialog-muted: #5f606c;
-  --plan-dialog-border: #e7e7ee;
-  --plan-dialog-soft: #f6f5ff;
-  --plan-dialog-primary: #6d5dfc;
-  --plan-dialog-primary-hover: #5a4ae8;
-  --plan-dialog-primary-soft: #f3f0ff;
+  --plan-dialog-bg: var(--surface);
+  --plan-dialog-text: var(--foreground);
+  --plan-dialog-muted: var(--foreground-secondary);
+  --plan-dialog-border: var(--border);
+  --plan-dialog-soft: var(--primary-soft);
+  --plan-dialog-primary: var(--primary);
+  --plan-dialog-primary-hover: var(--primary-hover);
+  --plan-dialog-primary-soft: var(--primary-soft);
 
   max-width: 850px;
+  max-height: calc(100vh - 32px);
+  overflow-y: visible;
   padding: 0;
   border: 1px solid var(--plan-dialog-border);
   background: var(--plan-dialog-bg);
@@ -16,7 +18,7 @@
 }
 
 .plan-limit-dialog-body {
-  padding: 36px;
+  padding: 28px;
   color: var(--plan-dialog-text);
 }
 
@@ -25,17 +27,17 @@
   align-items: center;
   gap: 7px;
   padding: 7px 10px;
-  border: 1px solid #e8e4ff;
+  border: 1px solid color-mix(in srgb, var(--plan-dialog-primary) 20%, var(--plan-dialog-border));
   border-radius: 999px;
   background: var(--plan-dialog-soft);
-  color: #5a4ae8;
+  color: var(--plan-dialog-primary-hover);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .08em;
 }
 
 .plan-limit-header {
-  margin: 18px 0 20px;
+  margin: 12px 0 16px;
   padding-right: 28px;
   text-align: center;
 }
@@ -69,15 +71,15 @@
   max-width: 520px;
   margin: 0 auto 20px;
   padding: 11px 14px;
-  border: 1px solid #f0e5dc;
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--plan-dialog-border));
   border-radius: 10px;
-  background: #fff9f5;
-  color: #795b4e;
+  background: var(--warning-background);
+  color: var(--warning);
   font-size: 13px;
 }
 
 .plan-limit-usage strong {
-  color: #51382e;
+  color: var(--plan-dialog-text);
 }
 
 .plan-limit-plan-grid {
@@ -91,23 +93,30 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 24px;
+  padding: 20px;
   border: 1px solid var(--plan-dialog-border);
   border-radius: 14px;
-  background: linear-gradient(155deg, #fff, #fbfbfd);
-  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+  background: linear-gradient(155deg, var(--surface), var(--surface-secondary));
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
 }
 
 .plan-limit-plan-card:hover {
   transform: translateY(-2px);
-  border-color: #d7d0ff;
-  box-shadow: 0 12px 30px rgba(67, 55, 134, .09);
+  border-color: color-mix(in srgb, var(--plan-dialog-primary) 45%, var(--plan-dialog-border));
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--plan-dialog-primary) 12%, transparent);
 }
 
 .plan-limit-plan-card-featured {
-  border-color: #bcb2ff;
-  background: linear-gradient(155deg, #fbfaff, #f5f2ff);
-  box-shadow: 0 10px 30px rgba(96, 79, 190, .1);
+  border-color: color-mix(in srgb, var(--plan-dialog-primary) 48%, var(--plan-dialog-border));
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--surface) 92%, var(--plan-dialog-primary)),
+    var(--plan-dialog-primary-soft)
+  );
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--plan-dialog-primary) 12%, transparent);
 }
 
 .plan-limit-recommended {
@@ -131,8 +140,8 @@
 }
 
 .plan-limit-plan-description {
-  min-height: 40px;
-  margin: 8px 0 0;
+  min-height: 36px;
+  margin: 6px 0 0;
   color: var(--plan-dialog-muted);
   font-size: 13px;
   line-height: 1.6;
@@ -142,7 +151,7 @@
   display: flex;
   align-items: baseline;
   gap: 5px;
-  margin: 18px 0 15px;
+  margin: 12px 0 10px;
   color: var(--plan-dialog-muted);
   font-size: 13px;
 }
@@ -156,11 +165,11 @@
 
 .plan-limit-plan-card ul {
   display: grid;
-  gap: 11px;
+  gap: 8px;
   flex: 1;
-  margin: 0 0 20px;
+  margin: 0 0 14px;
   padding: 17px 0 0;
-  border-top: 1px solid #ededf2;
+  border-top: 1px solid var(--plan-dialog-border);
   list-style: none;
 }
 
@@ -168,7 +177,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: #444554;
+  color: var(--plan-dialog-muted);
   font-size: 13px;
   line-height: 1.45;
 }
@@ -180,7 +189,7 @@
 
 .plan-limit-plan-button {
   width: 100%;
-  min-height: 42px;
+  min-height: 40px;
   border-radius: 10px;
   font-size: 14px;
 }
@@ -198,23 +207,27 @@
 }
 
 .plan-limit-dialog .plan-limit-plan-button.button-variant-outline {
-  background: #ffffff !important;
+  background: var(--plan-dialog-bg) !important;
   color: var(--plan-dialog-text) !important;
   border: 1px solid var(--plan-dialog-border) !important;
 }
 
 .plan-limit-dialog .plan-limit-plan-button.button-variant-outline:hover {
   background: var(--plan-dialog-primary-soft) !important;
-  border-color: #d7d0ff !important;
+  border-color: color-mix(
+    in srgb,
+    var(--plan-dialog-primary) 38%,
+    var(--plan-dialog-border)
+  ) !important;
   color: var(--plan-dialog-text) !important;
 }
 
 .plan-limit-dialog > button[aria-label="Close"] {
-  color: #6b6c78;
+  color: var(--plan-dialog-muted);
 }
 
 .plan-limit-dialog > button[aria-label="Close"]:hover {
-  background: #f3f3f7;
+  background: var(--surface-secondary);
   color: var(--plan-dialog-text);
 }
 
@@ -226,24 +239,24 @@
   gap: 10px;
   margin-top: 18px;
   padding: 12px 14px;
-  border: 1px solid #e7e2ff;
+  border: 1px solid color-mix(in srgb, var(--plan-dialog-primary) 22%, var(--plan-dialog-border));
   border-radius: 10px;
-  background: #f8f6ff;
-  color: #5549a5;
+  background: var(--plan-dialog-primary-soft);
+  color: var(--plan-dialog-primary-hover);
   font-size: 13px;
   line-height: 1.55;
 }
 
 .plan-limit-notice-error {
-  border-color: #f0d7d3;
-  background: #fff8f7;
-  color: #984b43;
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--plan-dialog-border));
+  background: var(--danger-background);
+  color: var(--danger);
 }
 
 .plan-limit-notice-cancelled {
-  border-color: #ececef;
-  background: #f8f8fa;
-  color: #5f606c;
+  border-color: var(--plan-dialog-border);
+  background: var(--surface-secondary);
+  color: var(--plan-dialog-muted);
 }
 
 .plan-limit-notice p {
@@ -251,7 +264,7 @@
 }
 
 .plan-limit-notice button {
-  color: #5d4ac8;
+  color: var(--plan-dialog-primary-hover);
   font-size: 13px;
   font-weight: 650;
   text-decoration: underline;
@@ -265,7 +278,7 @@
 
 .plan-limit-secure-note {
   margin: 17px 0 0;
-  color: #72737f;
+  color: var(--plan-dialog-muted);
   font-size: 12px;
   text-align: center;
 }
@@ -273,10 +286,11 @@
 @media (max-width: 620px) {
   .plan-limit-dialog {
     max-height: 88vh;
+    overflow-y: auto;
   }
 
   .plan-limit-dialog-body {
-    padding: 27px 19px 22px;
+    padding: 24px 19px 20px;
   }
 
   .plan-limit-header {
@@ -289,11 +303,18 @@
   }
 
   .plan-limit-plan-card {
-    padding: 19px;
+    padding: 16px;
   }
 
   .plan-limit-plan-description {
     min-height: 0;
+  }
+}
+
+@media (max-height: 700px) and (min-width: 621px) {
+  .plan-limit-dialog {
+    max-height: 88vh;
+    overflow-y: auto;
   }
 }
 

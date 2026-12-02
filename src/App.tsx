@@ -10,6 +10,7 @@ import { ForgotPasswordPage, ResetPasswordPage } from "./components/site/forgot-
 import { AuthBookLayout } from "./components/site/auth-book-layout";
 import LandingPage from "./components/site/landing-page";
 import { PlanLimitUpgradeDialog } from "./components/site/plan-limit-upgrade-dialog";
+import { FeedbackProvider } from "./components/site/feedback-provider";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
 function ProtectedDashboard() {
@@ -79,7 +80,9 @@ export default function App() {
     <ThemeProvider>
       <ProoflyProvider>
         <PlanLimitUpgradeDialog />
-        <AppRoutes />
+        <FeedbackProvider>
+          <AppRoutes />
+        </FeedbackProvider>
       </ProoflyProvider>
     </ThemeProvider>
   );

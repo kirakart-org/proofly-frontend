@@ -4,6 +4,7 @@ import {
   BriefcaseBusiness,
   ChevronDown,
   CircleHelp,
+  CreditCard,
   Gift,
   Globe2,
   LayoutDashboard,
@@ -18,13 +19,19 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { getPublicProfileUrl } from "../../lib/public-profile";
 import { getSubscriptionPresentation } from "../../lib/subscription";
 import { useProofly } from "../../hooks/use-proofly";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "../ui/theme-toggle";
-import { FeedbackProvider, useFeedback } from "./feedback-provider";
+import { useFeedback } from "./feedback-provider";
 
 const navigation = [
   { path: "overview", label: "Overview", icon: LayoutDashboard },
@@ -38,22 +45,26 @@ const navigation = [
 
 const commandItems = [
   { label: "Overview", to: "/app", keywords: "home dashboard" },
-  { label: "Business page", to: "/app/business", keywords: "edit page profile" },
+  {
+    label: "Business page",
+    to: "/app/business",
+    keywords: "edit page profile",
+  },
   { label: "Products & services", to: "/app/offerings", keywords: "offerings" },
   { label: "Portfolio", to: "/app/portfolio", keywords: "projects" },
   { label: "Testimonials", to: "/app/testimonials", keywords: "reviews" },
   { label: "Enquiries", to: "/app/enquiries", keywords: "leads inbox" },
   { label: "Referrals & Rewards", to: "/app/referrals", keywords: "invite" },
   { label: "Settings", to: "/app/settings", keywords: "account plan" },
-  { label: "Help & support", to: "/app/help", keywords: "feedback bug support" },
+  {
+    label: "Help & support",
+    to: "/app/help",
+    keywords: "feedback bug support",
+  },
 ];
 
 export function DashboardLayout() {
-  return (
-    <FeedbackProvider>
-      <DashboardShell />
-    </FeedbackProvider>
-  );
+  return <DashboardShell />;
 }
 
 function DashboardShell() {
@@ -74,27 +85,33 @@ function DashboardShell() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [isRefreshingSubscription, setIsRefreshingSubscription] = useState(false);
+  const [isRefreshingSubscription, setIsRefreshingSubscription] =
+    useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const commandInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const publicProfileUrl = getPublicProfileUrl(data.business.slug);
-  const accountInitials = userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A";
+  const accountInitials =
+    userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A";
   const accountName = userEmail.split("@")[0] || "Account";
   const subscriptionPresentation = subscriptionInfo
     ? getSubscriptionPresentation(subscriptionInfo)
     : null;
   const title =
-    navigation.find((item) => location.pathname.endsWith(`/${item.path}`))?.label ??
-    ({
+    navigation.find((item) => location.pathname.endsWith(`/${item.path}`))
+      ?.label ??
+    {
       "/app": "Overview",
       "/app/settings": "Settings",
       "/app/help": "Help & support",
       "/app/profile": "Profile",
       "/app/sessions": "Active sessions",
-    }[location.pathname] ?? "Settings");
-  const pageIsLive = Boolean(data.business.id && data.business.isPublished && publicProfileUrl);
+    }[location.pathname] ??
+    "Settings";
+  const pageIsLive = Boolean(
+    data.business.id && data.business.isPublished && publicProfileUrl,
+  );
 
   const filteredCommands = useMemo(() => {
     const query = commandQuery.trim().toLowerCase();
@@ -124,7 +141,9 @@ function DashboardShell() {
       setCommandQuery("");
       return;
     }
-    const frame = window.requestAnimationFrame(() => commandInputRef.current?.focus());
+    const frame = window.requestAnimationFrame(() =>
+      commandInputRef.current?.focus(),
+    );
     return () => window.cancelAnimationFrame(frame);
   }, [commandOpen]);
 
@@ -161,7 +180,9 @@ function DashboardShell() {
       await refreshSubscription();
     } catch (error) {
       notify(
-        error instanceof Error ? error.message : "Unable to load subscription status.",
+        error instanceof Error
+          ? error.message
+          : "Unable to load subscription status.",
         "error",
       );
     } finally {
@@ -233,7 +254,7 @@ function DashboardShell() {
           <span className="topbar-divider" />
           <div className="account-dropdown" ref={accountRef}>
             <button
-              className="user-menu"
+              className={`user-menu ${accountMenuOpen ? "is-open" : ""}`}
               type="button"
               aria-label="Account menu"
               aria-haspopup="menu"
@@ -246,23 +267,47 @@ function DashboardShell() {
             </button>
             {accountMenuOpen && (
               <div className="account-menu" role="menu">
+                <div
+                  className="account-menu-profile"
+                  role="group"
+                  aria-label="Signed in account"
+                >
+                  <span className="account-menu-avatar">{accountInitials}</span>
+                  <span className="account-menu-identity">
+                    <strong>{accountName}</strong>
+                    <small>{userEmail}</small>
+                  </span>
+                </div>
+                <div className="account-menu-divider" role="separator" />
                 {subscriptionStatus === "loading" && (
                   <div className="account-menu-plan" role="status">
                     Checking plan…
                   </div>
                 )}
                 {subscriptionStatus === "ready" && subscriptionPresentation && (
-                  <div className="account-menu-plan">
-                    <span className="account-plan-badge">{subscriptionPresentation.label}</span>
+                  <div
+                    className="account-menu-plan"
+                    role="group"
+                    aria-label="Subscription plan"
+                  >
+                    <div className="account-menu-plan-top">
+                      <span className="account-menu-plan-label">CURRENT PLAN</span>
+                      <span className="account-plan-badge">
+                        {subscriptionPresentation.label}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       role="menuitem"
+                      className="account-menu-manage"
                       onClick={() => {
                         setAccountMenuOpen(false);
                         openUpgradeModal();
                       }}
                     >
-                      Manage plan
+                      <CreditCard size={15} />
+                      <span>Manage plan</span>
+                      <ArrowUpRight size={14} />
                     </button>
                   </div>
                 )}
@@ -274,7 +319,10 @@ function DashboardShell() {
                     onClick={() => void retrySubscriptionStatus()}
                     title={subscriptionError}
                   >
-                    Plan unavailable · Retry
+                    <span className="account-menu-item-icon">
+                      <CircleHelp size={15} />
+                    </span>
+                    <span>Plan unavailable · Retry</span>
                   </button>
                 )}
                 <button
@@ -285,22 +333,36 @@ function DashboardShell() {
                     openFeedback({ source: "account" });
                   }}
                 >
-                  <MessageSquareHeart size={14} /> Send feedback
+                  <span className="account-menu-item-icon">
+                    <MessageSquareHeart size={15} />
+                  </span>
+                  <span>Send feedback</span>
                 </button>
                 <Link
                   to="/app/settings"
                   role="menuitem"
                   onClick={() => setAccountMenuOpen(false)}
                 >
-                  Settings
+                  <span className="account-menu-item-icon">
+                    <Settings2 size={15} />
+                  </span>
+                  <span>Settings</span>
                 </Link>
+                <div
+                  className="account-menu-divider account-menu-divider-footer"
+                  role="separator"
+                />
                 <button
                   type="button"
                   role="menuitem"
+                  className="account-menu-logout"
                   disabled={isLoggingOut}
                   onClick={() => void handleLogout()}
                 >
-                  <LogOut size={14} /> {isLoggingOut ? "Logging out…" : "Log out"}
+                  <span className="account-menu-item-icon">
+                    <LogOut size={15} />
+                  </span>
+                  <span>{isLoggingOut ? "Logging out…" : "Log out"}</span>
                 </button>
               </div>
             )}
@@ -316,7 +378,9 @@ function DashboardShell() {
         />
       )}
       <div className="workspace-body">
-        <aside className={`workspace-sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+        <aside
+          className={`workspace-sidebar ${mobileOpen ? "sidebar-open" : ""}`}
+        >
           <div className="sidebar-mobile-head">
             <span className="brand-lockup">
               <span className="brand-mark">
@@ -347,9 +411,13 @@ function DashboardShell() {
                 <Icon size={17} strokeWidth={1.8} />
                 <span>{label}</span>
                 {path === "enquiries" &&
-                  data.leads.filter((lead) => lead.status === "New").length > 0 && (
+                  data.leads.filter((lead) => lead.status === "New").length >
+                    0 && (
                     <span className="nav-count">
-                      {data.leads.filter((lead) => lead.status === "New").length}
+                      {
+                        data.leads.filter((lead) => lead.status === "New")
+                          .length
+                      }
                     </span>
                   )}
               </NavLink>
@@ -380,7 +448,12 @@ function DashboardShell() {
       </div>
 
       {commandOpen && (
-        <div className="command-palette" role="dialog" aria-modal="true" aria-label="Command palette">
+        <div
+          className="command-palette"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Command palette"
+        >
           <button
             type="button"
             className="command-palette-backdrop"
