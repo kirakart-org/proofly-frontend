@@ -29,6 +29,7 @@ export type Offering = {
   currency?: CurrencyCode;
   contactUrl?: string;
   isVisible?: boolean;
+  source?: "service";
 };
 
 export type Project = {

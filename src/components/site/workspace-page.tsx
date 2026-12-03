@@ -26,7 +26,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
-import { createId, readImageAsDataUrl } from "../../lib/utils";
+import { readImageAsDataUrl } from "../../lib/utils";
 import { getPublicProfileUrl } from "../../lib/public-profile";
 import {
   DEFAULT_CURRENCY,
@@ -42,6 +42,7 @@ import { OverviewReferralCard, ReferralsPage } from "./referrals-page";
 import {
   createEmptyBusiness,
   isBusinessApiProfile,
+  toBusinessPayload,
   toBusinessDraft,
   unwrapBusinessApiProfile,
   type BusinessApiProfile,
@@ -237,6 +238,88 @@ async function uploadImage(file: File, redirectForUnauthorized: (error: unknown)
   }
 }
 
+type ServiceApiRecord = {
+  id: number;
+  business_id: number;
+  type: "service" | "product";
+  name: string;
+  description: string | null;
+  price: number | string;
+  currency: string;
+  image_url: string | null;
+  is_visible: boolean;
+};
+
+function isServicePrice(value: unknown): value is number | string {
+  if (typeof value === "number") return Number.isFinite(value) && value >= 0;
+  if (typeof value === "string" && value.trim()) {
+    const price = Number(value);
+    return Number.isFinite(price) && price >= 0;
+  }
+  return false;
+}
+
+function isServiceApiRecord(value: unknown): value is ServiceApiRecord {
+  if (typeof value !== "object" || value === null) return false;
+
+  const service = value as Record<string, unknown>;
+  return (
+    typeof service.id === "number" &&
+    Number.isSafeInteger(service.id) &&
+    service.id > 0 &&
+    typeof service.business_id === "number" &&
+    Number.isSafeInteger(service.business_id) &&
+    service.business_id > 0 &&
+    (service.type === "service" || service.type === "product") &&
+    typeof service.name === "string" &&
+    (service.description === null || typeof service.description === "string") &&
+    isServicePrice(service.price) &&
+    isCurrencyCode(service.currency) &&
+    (service.image_url === null || typeof service.image_url === "string") &&
+    typeof service.is_visible === "boolean"
+  );
+}
+
+function toServiceOffering(service: ServiceApiRecord): Offering {
+  return {
+    id: String(service.id),
+    type: "Service",
+    title: service.name,
+    description: service.description ?? "",
+    price: String(service.price),
+    currency: normalizeCurrencyCode(service.currency),
+    image: service.image_url ?? "",
+    isVisible: service.is_visible,
+    source: "service",
+  };
+}
+
+function toServicePayload(service: Omit<Offering, "id">) {
+  const name = service.title.trim();
+  if (name.length < 2) {
+    throw new Error("Enter a service name of at least 2 characters.");
+  }
+
+  const normalizedPrice = service.price.trim().replace(/[₹,\s]/g, "");
+  const price = Number(normalizedPrice);
+  if (!normalizedPrice || !Number.isFinite(price) || price < 0) {
+    throw new Error("Enter a valid service price.");
+  }
+
+  return {
+    type: "service" as const,
+    name,
+    description: service.description.trim() || null,
+    price,
+    currency: normalizeCurrencyCode(service.currency),
+    image_url: normalizeImageUrl(service.image),
+  };
+}
+
+function isServiceOffering(item: Pick<Offering, "source" | "type"> | null | undefined) {
+  return item?.source === "service" || item?.type === "Service";
+}
+
 function toProductPayload(product: Omit<Offering, "id">, includeVisibility: boolean) {
   const normalizedPrice = product.price.trim().replace(/[₹,\s]/g, "");
   const price = Number(normalizedPrice);
@@ -380,30 +463,6 @@ function isUsernameAvailability(value: unknown): value is { available: boolean }
     "available" in value &&
     typeof value.available === "boolean"
   );
-}
-
-function toBusinessPayload(draft: Business, includePublished: boolean) {
-  const socialLinks = { ...(draft.socialLinks ?? {}) };
-  if (draft.instagram.trim()) {
-    socialLinks.instagram = draft.instagram.trim();
-  } else {
-    delete socialLinks.instagram;
-  }
-
-  return {
-    name: draft.name.trim(),
-    username: draft.slug.trim(),
-    bio: draft.bio.trim() || null,
-    category: draft.category.trim() || null,
-    logo_url: draft.logoUrl?.trim() || null,
-    cover_url: draft.coverImage.trim() || null,
-    email: draft.email.trim() || null,
-    phone: draft.phone.trim() || null,
-    address: draft.location.trim() || null,
-    social_links: socialLinks,
-    theme: draft.theme?.trim() || "violet",
-    ...(includePublished ? { is_published: draft.isPublished } : {}),
-  };
 }
 
 function isDashboardSummary(value: unknown): value is DashboardSummary {
@@ -1420,6 +1479,7 @@ function OfferingsPage() {
   const businessId = data.business.id;
   const hasBusinessId = typeof businessId === "number" && Number.isSafeInteger(businessId) && businessId > 0;
   const [products, setProducts] = useState<Offering[]>([]);
+  const [services, setServices] = useState<Offering[]>([]);
   const [productStatus, setProductStatus] = useState<"loading" | "ready" | "error" | "missing">("loading");
   const [productError, setProductError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -1442,37 +1502,88 @@ function OfferingsPage() {
     setProducts(items);
     setData((current) => ({
       ...current,
-      offerings: [...current.offerings.filter((item) => item.type !== "Product"), ...items],
+      offerings: [
+        ...current.offerings.filter((item) => item.source === "service" || item.type !== "Product"),
+        ...items,
+      ],
+    }));
+  }, [setData]);
+
+  const syncServices = useCallback((items: Offering[]) => {
+    setServices(items);
+    setData((current) => ({
+      ...current,
+      offerings: [
+        ...items,
+        ...current.offerings.filter((item) => item.source !== "service" && item.type === "Product"),
+      ],
     }));
   }, [setData]);
 
   const loadProducts = useCallback(async () => {
     if (!hasBusinessId) {
       syncProducts([]);
+      syncServices([]);
       setProductStatus("missing");
       setProductError("");
       return;
     }
 
     syncProducts([]);
+    syncServices([]);
     setProductStatus("loading");
     setProductError("");
     try {
-      const response = await api.get(`/products?business_id=${encodeURIComponent(String(businessId))}`);
-      if (!Array.isArray(response) || !response.every(isProductApiProduct)) {
+      const [productResult, serviceResult] = await Promise.allSettled([
+        api.get(`/products?business_id=${encodeURIComponent(String(businessId))}`),
+        api.get(`/services/business/${encodeURIComponent(String(businessId))}`),
+      ]);
+
+      if (productResult.status === "rejected") {
+        if (redirectForUnauthorized(productResult.reason)) return;
+        throw productResult.reason;
+      }
+      const productResponse = productResult.value;
+      if (!Array.isArray(productResponse) || !productResponse.every(isProductApiProduct)) {
         throw new Error("The products response was incomplete or invalid.");
       }
-      if (response.some((product) => product.business_id !== businessId)) {
+      if (productResponse.some((product) => product.business_id !== businessId)) {
         throw new Error("The products response contains an item from another business.");
       }
-      syncProducts(response.map(toProductOffering));
+
+      if (serviceResult.status === "rejected") {
+        if (redirectForUnauthorized(serviceResult.reason)) return;
+        syncProducts(productResponse.map(toProductOffering));
+        syncServices([]);
+        setProductError(serviceResult.reason instanceof Error ? serviceResult.reason.message : "Unable to load services.");
+        setProductStatus("ready");
+        return;
+      }
+      const serviceResponse = serviceResult.value;
+      if (!Array.isArray(serviceResponse) || !serviceResponse.every(isServiceApiRecord)) {
+        syncProducts(productResponse.map(toProductOffering));
+        syncServices([]);
+        setProductError("The services response was incomplete or invalid.");
+        setProductStatus("ready");
+        return;
+      }
+      if (serviceResponse.some((service) => service.business_id !== businessId)) {
+        syncProducts(productResponse.map(toProductOffering));
+        syncServices([]);
+        setProductError("The services response contains an item from another business.");
+        setProductStatus("ready");
+        return;
+      }
+
+      syncProducts(productResponse.map(toProductOffering));
+      syncServices(serviceResponse.map(toServiceOffering));
       setProductStatus("ready");
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setProductError(error instanceof Error ? error.message : "Unable to load products.");
+      setProductError(error instanceof Error ? error.message : "Unable to load products and services.");
       setProductStatus("error");
     }
-  }, [businessId, hasBusinessId, redirectForUnauthorized, syncProducts]);
+  }, [businessId, hasBusinessId, redirectForUnauthorized, syncProducts, syncServices]);
 
   useEffect(() => {
     void loadProducts();
@@ -1481,8 +1592,8 @@ function OfferingsPage() {
   const uploadProductImage = (file: File) => uploadImage(file, redirectForUnauthorized);
 
   const offerings = useMemo(
-    () => [...data.offerings.filter((item) => item.type === "Service"), ...products],
-    [data.offerings, products],
+    () => [...services, ...products],
+    [services, products],
   );
   const shown = useMemo(
     () => offerings.filter(
@@ -1502,9 +1613,25 @@ function OfferingsPage() {
   const openEdit = async (item: Offering) => {
     setProductError("");
     setSuccessMessage("");
-    if (item.type === "Service") {
-      setEditing(item);
-      setDialogOpen(true);
+    if (isServiceOffering(item)) {
+      setLoadingProductId(item.id);
+      try {
+        const serviceId = Number(item.id);
+        if (!Number.isSafeInteger(serviceId) || serviceId < 1) {
+          throw new Error("This service has an invalid ID and cannot be edited.");
+        }
+        const response = await api.get(`/services/${serviceId}`);
+        if (!isServiceApiRecord(response) || response.business_id !== businessId) {
+          throw new Error("The service response was invalid or belongs to another business.");
+        }
+        setEditing(toServiceOffering(response));
+        setDialogOpen(true);
+      } catch (error) {
+        if (redirectForUnauthorized(error)) return;
+        setProductError(error instanceof Error ? error.message : "Unable to load this service.");
+      } finally {
+        setLoadingProductId(null);
+      }
       return;
     }
 
@@ -1584,15 +1711,41 @@ function OfferingsPage() {
       return;
     }
 
-    setData((current) => ({
-      ...current,
-      offerings: editing?.type === "Service"
-        ? current.offerings.map((item) => item.id === editing.id ? { ...values, id: editing.id } : item)
-        : [{ ...values, id: createId("offering") }, ...current.offerings],
-    }));
-    const message = editing?.type === "Service" ? "Offering updated." : "Offering added to your page.";
-    notify(message);
-    setDialogOpen(false);
+    if (!hasBusinessId) {
+      throw new Error("Create or select a business before adding services.");
+    }
+
+    try {
+      let response: unknown;
+      const editingService = isServiceOffering(editing);
+      if (editingService && editing) {
+        const serviceId = Number(editing.id);
+        if (!Number.isSafeInteger(serviceId) || serviceId < 1) {
+          throw new Error("This service has an invalid ID and cannot be updated.");
+        }
+        response = await api.patch(`/services/${serviceId}`, toServicePayload(values));
+      } else {
+        response = await api.post("/services/", {
+          ...toServicePayload(values),
+          business_id: businessId,
+        });
+      }
+
+      if (!isServiceApiRecord(response) || response.business_id !== businessId) {
+        throw new Error("The saved service response was invalid.");
+      }
+      setDialogOpen(false);
+      setEditing(null);
+      const message = editingService ? "Service updated." : "Service added.";
+      setSuccessMessage(message);
+      notify(message);
+      await loadProducts();
+    } catch (error) {
+      if (redirectForUnauthorized(error)) throw error;
+      const message = error instanceof Error ? error.message : "Unable to save this service.";
+      setProductError(message);
+      throw error instanceof Error ? error : new Error(message);
+    }
   };
 
   const confirmDelete = async () => {
@@ -1600,18 +1753,24 @@ function OfferingsPage() {
     setIsDeleting(true);
     setDeleteError("");
     try {
-      const productId = Number(deleteTarget.id);
-      if (!Number.isSafeInteger(productId) || productId < 1) {
-        throw new Error("This product has an invalid ID and cannot be deleted.");
+      const recordId = Number(deleteTarget.id);
+      const deletingService = isServiceOffering(deleteTarget);
+      if (!Number.isSafeInteger(recordId) || recordId < 1) {
+        throw new Error(`This ${deletingService ? "service" : "product"} has an invalid ID and cannot be deleted.`);
       }
-      await api.delete(`/products/${productId}`);
+      if (deletingService) {
+        await api.delete(`/services/${recordId}`);
+      } else {
+        await api.delete(`/products/${recordId}`);
+      }
       setDeleteTarget(null);
-      setSuccessMessage("Product removed.");
-      notify("Product removed.");
+      const message = deletingService ? "Service removed." : "Product removed.";
+      setSuccessMessage(message);
+      notify(message);
       await loadProducts();
     } catch (error) {
       if (redirectForUnauthorized(error)) return;
-      setDeleteError(error instanceof Error ? error.message : "Unable to delete this product.");
+      setDeleteError(error instanceof Error ? error.message : "Unable to delete this offering.");
     } finally {
       setIsDeleting(false);
     }
@@ -1621,7 +1780,7 @@ function OfferingsPage() {
     <div className="page-stack">
       <PageHeading eyebrow="WHAT YOU OFFER" title="Products & services" description="Make it easy for clients to understand what you do and how to get started." action={<Button onClick={openNew}><Plus size={16} /> Add an offering</Button>} />
       {productStatus === "loading" && <ProductGridSkeleton />}
-      {productStatus === "missing" && <p className="product-message product-error" role="status">Save a business profile before managing products.</p>}
+      {productStatus === "missing" && <p className="product-message product-error" role="status">Save a business profile before managing products and services.</p>}
       {productStatus === "error" && (
         <div className="product-state product-state-error" role="alert">
           <p>{productError}</p>
@@ -1634,16 +1793,11 @@ function OfferingsPage() {
         <div className="filter-tabs">{["All", "Service", "Product"].map((item) => <button key={item} className={filter === item ? "active" : ""} onClick={() => setFilter(item)}>{item}{productStatus === "ready" && item === "All" && <span>{offerings.length}</span>}</button>)}</div>
         <label className="search-field"><Search size={16} /><input placeholder="Find an offering" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       </div>
-      {productStatus === "ready" && shown.length > 0 ? <div className="offering-grid">{shown.map((item) => <Card className="offering-card" key={item.id}>
-        <div className="offering-image">{item.type === "Product" ? <ProductCardImage src={item.image} alt={item.title} /> : <img src={item.image || fallbackImage} alt="" />}<Badge>{item.type}</Badge>{item.type === "Product" && item.isVisible === false && <Badge className="offering-hidden-badge">Hidden</Badge>}<button aria-label={`More options for ${item.title}`} disabled={loadingProductId !== null} onClick={() => void openEdit(item)}><MoreHorizontal size={17} /></button></div>
-        <CardContent className="offering-content"><div className="offering-title-row"><h2>{item.title}</h2><strong>{formatCurrencyPrice(item.price, item.currency)}</strong></div><p>{item.description}</p><div className="offering-actions"><span className={item.type === "Product" && item.isVisible === false ? "offering-status-hidden" : ""}><span className="status-dot" /> {item.type === "Product" && item.isVisible === false ? "Hidden from page" : "On your page"}</span><div><Button variant="ghost" size="icon" aria-label={item.type === "Product" ? "Edit product" : "Edit offering"} disabled={loadingProductId !== null} onClick={() => void openEdit(item)}><Pencil size={15} /></Button><Button variant="ghost" size="icon" aria-label={item.type === "Product" ? "Delete product" : "Delete offering"} disabled={loadingProductId !== null} onClick={() => {
-          if (item.type === "Product") {
-            setDeleteError("");
-            setDeleteTarget(item);
-          } else {
-            setData((current) => ({ ...current, offerings: current.offerings.filter((offering) => offering.id !== item.id) }));
-            notify("Offering removed.");
-          }
+      {productStatus === "ready" && shown.length > 0 ? <div className="offering-grid">{shown.map((item) => <Card className="offering-card" key={`${item.source ?? item.type}-${item.id}`}>
+        <div className="offering-image">{item.type === "Product" ? <ProductCardImage src={item.image} alt={item.title} /> : <img src={item.image || fallbackImage} alt="" />}<Badge>{item.type}</Badge>{item.isVisible === false && <Badge className="offering-hidden-badge">Hidden</Badge>}<button aria-label={`More options for ${item.title}`} disabled={loadingProductId !== null} onClick={() => void openEdit(item)}><MoreHorizontal size={17} /></button></div>
+        <CardContent className="offering-content"><div className="offering-title-row"><h2>{item.title}</h2><strong>{formatCurrencyPrice(item.price, item.currency)}</strong></div><p>{item.description}</p><div className="offering-actions"><span className={item.isVisible === false ? "offering-status-hidden" : ""}><span className="status-dot" /> {item.isVisible === false ? "Hidden from page" : "On your page"}</span><div><Button variant="ghost" size="icon" aria-label={isServiceOffering(item) ? "Edit service" : "Edit product"} disabled={loadingProductId !== null} onClick={() => void openEdit(item)}><Pencil size={15} /></Button><Button variant="ghost" size="icon" aria-label={isServiceOffering(item) ? "Delete service" : "Delete product"} disabled={loadingProductId !== null} onClick={() => {
+          setDeleteError("");
+          setDeleteTarget(item);
         }}><Trash2 size={15} /></Button></div></div></CardContent>
       </Card>)}</div> : productStatus === "ready" ? <EmptyState icon={<PackageOpen />} title="Nothing here just yet" text="Add a service or product to let potential clients know how you can help." action={openNew} /> : null}
       <OfferDialog
@@ -1667,14 +1821,14 @@ function OfferingsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete this product?</DialogTitle>
+            <DialogTitle>Delete this {isServiceOffering(deleteTarget) ? "service" : "product"}?</DialogTitle>
             <DialogDescription>This will permanently remove “{deleteTarget?.title}”.</DialogDescription>
           </DialogHeader>
           {deleteError && <p className="product-message product-error" role="alert">{deleteError}</p>}
           <div className="dialog-actions">
             <Button type="button" variant="outline" disabled={isDeleting} onClick={() => setDeleteTarget(null)}>Cancel</Button>
             <Button type="button" variant="destructive" disabled={isDeleting} onClick={() => void confirmDelete()}>
-              {isDeleting ? "Deleting..." : "Delete product"} <Trash2 size={15} />
+              {isDeleting ? "Deleting..." : isServiceOffering(deleteTarget) ? "Delete service" : "Delete product"} <Trash2 size={15} />
             </Button>
           </div>
         </DialogContent>
@@ -2545,7 +2699,7 @@ function OfferDialog({ open, onOpenChange, initial, onSave, uploadImage }: { ope
   }
 
   return <Dialog open={open} onOpenChange={(isOpen) => { if (!isSaving && !isImageUploading) onOpenChange(isOpen); }}><DialogContent><DialogHeader><DialogTitle>{initial ? `Edit ${draft.type.toLowerCase()}` : draft.type === "Product" ? "Add a product" : "Add an offering"}</DialogTitle><DialogDescription>Give this service or product a clear, friendly introduction.</DialogDescription></DialogHeader><form className="dialog-form" onSubmit={handleSubmit}>
-    <Field label="Type"><select value={draft.type} disabled={initial?.type === "Product" || isImageUploading} onChange={(event) => {
+    <Field label="Type"><select value={draft.type} disabled={Boolean(initial) || isImageUploading} onChange={(event) => {
       const type = event.target.value as Offering["type"];
       setDraft({
         ...draft,
@@ -2558,7 +2712,7 @@ function OfferDialog({ open, onOpenChange, initial, onSave, uploadImage }: { ope
     <Field label="Name"><Input required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="e.g. Full-day wedding editorial" /></Field>
     <Field label="Description"><Textarea rows={3} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="What's included?" /></Field>
     {draft.type === "Product" && <Field label="Category"><Input value={draft.category ?? ""} onChange={(event) => setDraft({ ...draft, category: event.target.value })} /></Field>}
-    <div className="dialog-two-col"><Field label="Price"><Input required value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} placeholder={draft.type === "Product" ? "25,000" : "₹25,000"} /></Field><Field label="Image"><ImageField image={draft.image} onChange={(image) => setDraft({ ...draft, image })} uploadImage={draft.type === "Product" ? uploadImage : undefined} showPreview={draft.type === "Product"} onBusyChange={setIsImageUploading} /></Field></div>
+    <div className="dialog-two-col"><Field label="Price"><Input required value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} placeholder={draft.type === "Product" ? "25,000" : "₹25,000"} /></Field><Field label="Image"><ImageField image={draft.image} onChange={(image) => setDraft({ ...draft, image })} uploadImage={uploadImage} showPreview={draft.type === "Product"} onBusyChange={setIsImageUploading} /></Field></div>
     <Field label="Currency">
       <select
         value={draft.currency ?? DEFAULT_CURRENCY}

@@ -3,6 +3,7 @@ import { ProoflyProvider, useProofly } from "./hooks/use-proofly";
 import { ThemeProvider } from "./hooks/use-theme";
 import { DashboardLayout } from "./components/site/dashboard-layout";
 import { WorkspacePage } from "./components/site/workspace-page";
+import { WebsiteBuilder } from "./components/builder/WebsiteBuilder";
 import { PublicProfilePage } from "./components/site/public-profile-page";
 import { AuthPage } from "./components/site/auth-page";
 import { getSubdomainUsername } from "./lib/public-profile";
@@ -49,6 +50,10 @@ function AppRoutes() {
         <Route path="/pricing" element={<LandingPage initialSection="pricing" />} />
         <Route path="/app" element={<ProtectedDashboard />}>
           <Route index element={<WorkspacePage section="overview" />} />
+          <Route path="builder">
+            <Route index element={<WebsiteBuilder />} />
+            <Route path=":projectId" element={<Navigate to="/app/builder" replace />} />
+          </Route>
           <Route path=":section" element={<WorkspacePage />} />
         </Route>
         <Route path="/p/:slug" element={<PublicProfilePage />} />

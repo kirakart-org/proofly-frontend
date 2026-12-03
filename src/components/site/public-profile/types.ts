@@ -41,6 +41,18 @@ export type PublicProductRecord = {
   is_visible: boolean;
 };
 
+export type PublicServiceRecord = {
+  id: number;
+  business_id: number;
+  type: "service" | "product";
+  name: string;
+  description: string | null;
+  price: number | string;
+  currency: string;
+  image_url: string | null;
+  is_visible: boolean;
+};
+
 export type PublicTestimonialRecord = {
   id: number;
   business_id: number;
@@ -55,6 +67,7 @@ export type PublicPageResponse = {
   business: PublicBusinessRecord;
   portfolio: PublicPortfolioRecord[];
   products: PublicProductRecord[];
+  services?: PublicServiceRecord[];
   testimonials: PublicTestimonialRecord[];
 };
 
