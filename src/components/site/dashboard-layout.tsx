@@ -15,6 +15,7 @@ import {
   Search,
   Settings2,
   Star,
+  Sparkles,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -33,6 +34,7 @@ const navigation = [
   { path: "portfolio", label: "Portfolio", icon: BriefcaseBusiness },
   { path: "testimonials", label: "Testimonials", icon: Star },
   { path: "enquiries", label: "Enquiries", icon: MessageSquareText },
+  { path: "builder", label: "Website Builder", icon: Sparkles },
   { path: "referrals", label: "Referrals & Rewards", icon: Gift },
 ];
 
@@ -43,6 +45,7 @@ const commandItems = [
   { label: "Portfolio", to: "/app/portfolio", keywords: "projects" },
   { label: "Testimonials", to: "/app/testimonials", keywords: "reviews" },
   { label: "Enquiries", to: "/app/enquiries", keywords: "leads inbox" },
+  { label: "Website Builder", to: "/app/builder", keywords: "website design preview pages site" },
   { label: "Referrals & Rewards", to: "/app/referrals", keywords: "invite" },
   { label: "Settings", to: "/app/settings", keywords: "account plan" },
   { label: "Help & support", to: "/app/help", keywords: "feedback bug support" },
@@ -79,6 +82,7 @@ function DashboardShell() {
   const commandInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const isWebsiteBuilder = location.pathname.startsWith("/app/builder");
   const publicProfileUrl = getPublicProfileUrl(data.business.slug);
   const accountInitials = userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A";
   const accountName = userEmail.split("@")[0] || "Account";
@@ -86,7 +90,9 @@ function DashboardShell() {
     ? getSubscriptionPresentation(subscriptionInfo)
     : null;
   const title =
-    navigation.find((item) => location.pathname.endsWith(`/${item.path}`))?.label ??
+    (location.pathname.startsWith("/app/builder")
+      ? "Website Builder"
+      : navigation.find((item) => location.pathname.endsWith(`/${item.path}`))?.label) ??
     ({
       "/app": "Overview",
       "/app/settings": "Settings",
@@ -175,7 +181,7 @@ function DashboardShell() {
   };
 
   return (
-    <div className="workspace-shell">
+    <div className={`workspace-shell${isWebsiteBuilder ? " is-website-builder" : ""}`}>
       <header className="workspace-topbar">
         <div className="topbar-left">
           <Button
@@ -374,7 +380,7 @@ function DashboardShell() {
             </NavLink>
           </div>
         </aside>
-        <main className="workspace-main" id="main-content">
+        <main className={`workspace-main${isWebsiteBuilder ? " is-website-builder" : ""}`} id="main-content">
           <Outlet />
         </main>
       </div>
