@@ -42,6 +42,7 @@ import { OverviewReferralCard, ReferralsPage } from "./referrals-page";
 import {
   createEmptyBusiness,
   isBusinessApiProfile,
+  toBusinessPayload,
   toBusinessDraft,
   unwrapBusinessApiProfile,
   type BusinessApiProfile,
@@ -462,30 +463,6 @@ function isUsernameAvailability(value: unknown): value is { available: boolean }
     "available" in value &&
     typeof value.available === "boolean"
   );
-}
-
-function toBusinessPayload(draft: Business, includePublished: boolean) {
-  const socialLinks = { ...(draft.socialLinks ?? {}) };
-  if (draft.instagram.trim()) {
-    socialLinks.instagram = draft.instagram.trim();
-  } else {
-    delete socialLinks.instagram;
-  }
-
-  return {
-    name: draft.name.trim(),
-    username: draft.slug.trim(),
-    bio: draft.bio.trim() || null,
-    category: draft.category.trim() || null,
-    logo_url: draft.logoUrl?.trim() || null,
-    cover_url: draft.coverImage.trim() || null,
-    email: draft.email.trim() || null,
-    phone: draft.phone.trim() || null,
-    address: draft.location.trim() || null,
-    social_links: socialLinks,
-    theme: draft.theme?.trim() || "violet",
-    ...(includePublished ? { is_published: draft.isPublished } : {}),
-  };
 }
 
 function isDashboardSummary(value: unknown): value is DashboardSummary {
