@@ -2,10 +2,11 @@ import {
   ArrowUpRight,
   Bell,
   BriefcaseBusiness,
+  Building2,
   ChevronDown,
   CircleHelp,
+  CreditCard,
   Gift,
-  Globe2,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -29,8 +30,8 @@ import { FeedbackProvider, useFeedback } from "./feedback-provider";
 
 const navigation = [
   { path: "overview", label: "Overview", icon: LayoutDashboard },
-  { path: "business", label: "Business page", icon: Globe2 },
-  { path: "offerings", label: "Products & services", icon: PackageOpen },
+  { path: "business", label: "My Businesses", icon: Building2 },
+  { path: "offerings", label: "Products & Services", icon: PackageOpen },
   { path: "portfolio", label: "Portfolio", icon: BriefcaseBusiness },
   { path: "testimonials", label: "Testimonials", icon: Star },
   { path: "enquiries", label: "Enquiries", icon: MessageSquareText },
@@ -40,13 +41,14 @@ const navigation = [
 
 const commandItems = [
   { label: "Overview", to: "/app", keywords: "home dashboard" },
-  { label: "Business page", to: "/app/business", keywords: "edit page profile" },
-  { label: "Products & services", to: "/app/offerings", keywords: "offerings" },
+  { label: "My Businesses", to: "/app/business", keywords: "edit page profile businesses" },
+  { label: "Products & Services", to: "/app/offerings", keywords: "offerings" },
   { label: "Portfolio", to: "/app/portfolio", keywords: "projects" },
   { label: "Testimonials", to: "/app/testimonials", keywords: "reviews" },
   { label: "Enquiries", to: "/app/enquiries", keywords: "leads inbox" },
   { label: "Website Builder", to: "/app/builder", keywords: "website design preview pages site" },
   { label: "Referrals & Rewards", to: "/app/referrals", keywords: "invite" },
+  { label: "Billing & Usage", to: "/app/billing", keywords: "plan invoice usage" },
   { label: "Settings", to: "/app/settings", keywords: "account plan" },
   { label: "Help & support", to: "/app/help", keywords: "feedback bug support" },
 ];
@@ -95,6 +97,8 @@ function DashboardShell() {
       : navigation.find((item) => location.pathname.endsWith(`/${item.path}`))?.label) ??
     ({
       "/app": "Overview",
+      "/app/business": "My Businesses",
+      "/app/billing": "Billing & Usage",
       "/app/settings": "Settings",
       "/app/help": "Help & support",
       "/app/profile": "Profile",
@@ -362,16 +366,9 @@ function DashboardShell() {
             ))}
           </nav>
           <div className="sidebar-footer">
-            <button
-              type="button"
-              title="Send feedback"
-              onClick={() => {
-                setMobileOpen(false);
-                openFeedback({ source: "sidebar" });
-              }}
-            >
-              <MessageSquareHeart size={17} /> Send feedback
-            </button>
+            <NavLink to="/app/billing" onClick={() => setMobileOpen(false)}>
+              <CreditCard size={17} /> Billing & Usage
+            </NavLink>
             <NavLink to="/app/settings" onClick={() => setMobileOpen(false)}>
               <Settings2 size={17} /> Settings
             </NavLink>

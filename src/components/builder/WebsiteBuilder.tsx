@@ -40,6 +40,7 @@ import {
 import { Link } from "react-router-dom";
 import { api } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
+import { Skeleton } from "../ui/skeleton";
 import {
   isBusinessApiProfile,
   toBusinessDraft,
@@ -176,6 +177,62 @@ function buildPublicBusiness(business: Business): PublicBusinessRecord | null {
   };
 }
 
+function WebsiteBuilderSkeleton() {
+  return (
+    <div className="website-builder website-builder-skeleton" role="status" aria-label="Loading website builder">
+      <header className="website-builder-topbar website-builder-skeleton-topbar">
+        <Skeleton className="wb-skeleton-brand" />
+        <Skeleton className="wb-skeleton-device-group" />
+        <div className="website-builder-topbar-actions">
+          <Skeleton className="wb-skeleton-icon" />
+          <Skeleton className="wb-skeleton-icon" />
+          <Skeleton className="wb-skeleton-save" />
+          <Skeleton className="wb-skeleton-publish" />
+        </div>
+      </header>
+      <div className="website-builder-workspace website-builder-skeleton-workspace">
+        <aside className="website-builder-inspector" aria-hidden="true">
+          <div className="website-builder-inspector-tabs wb-skeleton-tabs">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton className="wb-skeleton-tab" key={index} />
+            ))}
+          </div>
+          <div className="website-builder-inspector-content wb-skeleton-panel">
+            <Skeleton className="skeleton-card-title" />
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton className="wb-skeleton-row" key={index} />
+            ))}
+          </div>
+        </aside>
+        <div className="website-builder-canvas wb-skeleton-canvas" aria-hidden="true">
+          <Skeleton className="wb-skeleton-preview-header" />
+          <Skeleton className="wb-skeleton-preview-hero" />
+          <div className="wb-skeleton-preview-grid">
+            <Skeleton className="wb-skeleton-preview-card" />
+            <Skeleton className="wb-skeleton-preview-card" />
+            <Skeleton className="wb-skeleton-preview-card" />
+          </div>
+        </div>
+        <aside className="website-builder-assistant" aria-hidden="true">
+          <header className="website-builder-assistant-header">
+            <Skeleton className="wb-skeleton-assistant-icon" />
+            <div>
+              <Skeleton className="skeleton-line" />
+              <Skeleton className="skeleton-line skeleton-line-short" />
+            </div>
+          </header>
+          <div className="wb-skeleton-chat">
+            <Skeleton className="wb-skeleton-bubble" />
+            <Skeleton className="wb-skeleton-bubble is-short" />
+            <Skeleton className="wb-skeleton-composer" />
+            <Skeleton className="wb-skeleton-generate" />
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
 function AssistantPanel({
   messages,
   onSend,
@@ -266,7 +323,8 @@ function AssistantPanel({
         </div>
         <div className="website-builder-chat-footer">
           <button type="button" className="website-builder-generate-button" disabled={busy} onClick={onGenerate}>
-            <Sparkles size={13} /> Generate from business data
+            <Sparkles size={13} aria-hidden="true" />
+            <span>Generate from business data</span>
           </button>
           <small className="website-builder-assistant-disclaimer">Structured draft assistant · no external AI request</small>
         </div>
@@ -877,7 +935,7 @@ export function WebsiteBuilder() {
   );
 
   if (businessStatus === "loading" || !initialized || contentLoading) {
-    return <div className="website-builder-loading"><LoaderCircle size={22} /> Preparing your website workspace…</div>;
+    return <WebsiteBuilderSkeleton />;
   }
 
   return (
