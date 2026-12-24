@@ -56,7 +56,7 @@ export function PublicProfileNotFound({ homeUrl, previewUrl }: { homeUrl: string
         <h1>This page isn't available</h1>
         <p>It may be unpublished, or the address might have changed.</p>
         <a className="pp-btn pp-btn-primary" href={previewUrl ?? homeUrl}>
-          <ArrowLeft size={16} aria-hidden="true" /> {previewUrl ? "Back to the editor" : "Back to Proofly"}
+          <ArrowLeft size={16} aria-hidden="true" /> {previewUrl ? "Back to the editor" : "Back to Prooflynk"}
         </a>
       </main>
     </div>
@@ -82,7 +82,7 @@ export function PublicProfileError({
             <RotateCcw size={16} aria-hidden="true" /> Try again
           </button>
           <a className="pp-btn pp-btn-ghost" href={homeUrl}>
-            <ArrowLeft size={16} aria-hidden="true" /> Back to Proofly
+            <ArrowLeft size={16} aria-hidden="true" /> Back to Prooflynk
           </a>
         </div>
       </main>

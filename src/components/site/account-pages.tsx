@@ -82,12 +82,12 @@ export function ProfilePage() {
       <Card className="settings-card">
         <CardHeader>
           <CardTitle>Profile details</CardTitle>
-          <p>Your Proofly account information.</p>
+          <p>Your Prooflynk account information.</p>
         </CardHeader>
         <CardContent>
           <div className="setting-row">
             <div className="setting-avatar">{userName.slice(0, 2).toUpperCase() || "A"}</div>
-            <div><strong>{userName || "Proofly member"}</strong><small>{userEmail}</small></div>
+            <div><strong>{userName || "Prooflynk member"}</strong><small>{userEmail}</small></div>
           </div>
           <p className="account-page-links"><Link to="/app/sessions">Manage active sessions</Link></p>
         </CardContent>

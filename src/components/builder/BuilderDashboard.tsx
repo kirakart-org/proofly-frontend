@@ -20,6 +20,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useProofly } from "../../hooks/use-proofly";
+import { BrandLogo } from "../site/brand-logo";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
@@ -280,7 +281,7 @@ export function BuilderDashboard() {
   return (
     <div className="builder-dashboard">
       <div className="builder-dashboard-header">
-        <span className="builder-eyebrow"><WandSparkles size={14} /> PROOFLYNK APP BUILDER</span>
+        <span className="builder-eyebrow"><BrandLogo height={18} /> APP BUILDER</span>
         <div className="builder-demo-badge"><span /> {builderApiMode === "mock" ? "Interactive demo mode" : "Connected to builder API"}</div>
       </div>
 

@@ -1,14 +1,21 @@
 import {
   ArrowRight,
   ArrowUpRight,
+  Bell,
   Bug,
   Check,
+  ChevronDown,
   Copy,
+  CreditCard,
   Eye,
   FileImage,
+  Flag,
+  FolderOpen,
+  KeyRound,
   Lightbulb,
   Mail,
   MessageCircle,
+  Monitor,
   MoreHorizontal,
   PackageOpen,
   Pencil,
@@ -16,9 +23,11 @@ import {
   Search,
   Share2,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Star,
   Trash2,
+  Wrench,
   Upload,
   Users,
 } from "lucide-react";
@@ -36,12 +45,16 @@ import {
   SUPPORTED_CURRENCIES,
 } from "../../lib/currency";
 import { getSubscriptionPresentation } from "../../lib/subscription";
+import { fetchAICreditWallet, type AICreditWallet } from "../../lib/ai-website-builder-api";
 import { ProfilePage, SessionsPage } from "./account-pages";
+import "../../styles/account-pages.css";
 import { SetupFeedbackPrompt, useFeedback } from "./feedback-provider";
 import { OverviewReferralCard, ReferralsPage } from "./referrals-page";
+import { MyBusinessesPage } from "./my-businesses-page";
 import {
   createEmptyBusiness,
   isBusinessApiProfile,
+  readBusinessList,
   toBusinessPayload,
   toBusinessDraft,
   unwrapBusinessApiProfile,
@@ -63,7 +76,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { Skeleton } from "../ui/skeleton";
 
-type WorkspaceSection = "overview" | "business" | "offerings" | "portfolio" | "testimonials" | "enquiries" | "referrals" | "settings" | "help" | "profile" | "sessions";
+type WorkspaceSection = "overview" | "business" | "offerings" | "portfolio" | "testimonials" | "enquiries" | "referrals" | "billing" | "settings" | "help" | "profile" | "sessions";
 
 type DashboardSummary = {
   business_name: string;
@@ -71,6 +84,7 @@ type DashboardSummary = {
   is_published: boolean;
   total_portfolio: number;
   total_products: number;
+  total_services?: number;
   total_testimonials: number;
   total_enquiries: number;
   total_page_views: number;
@@ -481,7 +495,11 @@ function isDashboardSummary(value: unknown): value is DashboardSummary {
       dashboard.total_testimonials,
       dashboard.total_enquiries,
       dashboard.total_page_views,
-    ].every((count) => typeof count === "number" && Number.isSafeInteger(count) && count >= 0)
+    ].every((count) => typeof count === "number" && Number.isSafeInteger(count) && count >= 0) &&
+    (dashboard.total_services === undefined ||
+      (typeof dashboard.total_services === "number" &&
+        Number.isSafeInteger(dashboard.total_services) &&
+        dashboard.total_services >= 0))
   );
 }
 
@@ -505,12 +523,13 @@ export function WorkspacePage({ section: sectionProp }: { section?: WorkspaceSec
     );
   }
   switch (section) {
-    case "business": return <BusinessEditor />;
+    case "business": return <MyBusinessesPage />;
     case "offerings": return <OfferingsPage />;
     case "portfolio": return <PortfolioPage />;
     case "testimonials": return <TestimonialsPage />;
     case "enquiries": return <EnquiriesPage />;
     case "referrals": return <ReferralsPage />;
+    case "billing": return <BillingPage />;
     case "settings": return <SettingsPage />;
     default: return <OverviewPage />;
   }
@@ -552,14 +571,125 @@ async function copyTextToClipboard(value: string) {
   await navigator.clipboard.writeText(value);
 }
 
+function businessInitial(name: string) {
+  return name.trim().charAt(0).toUpperCase() || "B";
+}
+
+function OverviewBusinessSwitcher() {
+  const { data, setData, clearSession } = useProofly();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [businesses, setBusinesses] = useState<BusinessApiProfile[]>([]);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const current =
+    businesses.find((item) => item.id === data.business.id) ??
+    businesses[0];
+  const name = current?.name || data.business.name || "Your business";
+  const category = current?.category || data.business.category || "Business";
+  const logoUrl = current?.logo_url || data.business.logoUrl;
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/businesses/list")
+      .then((response) => {
+        if (active) setBusinesses(readBusinessList(response));
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          clearSession();
+          navigate("/login", { replace: true });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [clearSession, data.business.id, navigate]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const selectBusiness = (profile: BusinessApiProfile) => {
+    setData((currentData) => ({
+      ...currentData,
+      business: toBusinessDraft(profile, currentData.business.tagline),
+    }));
+    setOpen(false);
+  };
+
+  return (
+    <div className="overview-business-switcher" ref={menuRef}>
+      <button
+        type="button"
+        className="overview-business-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="All businesses"
+        onClick={() => setOpen((currentOpen) => !currentOpen)}
+      >
+        <span className="overview-business-avatar is-initial" aria-hidden="true">
+          {logoUrl ? <img src={logoUrl} alt="" /> : businessInitial(name)}
+        </span>
+        <span className="overview-business-trigger-copy">
+          <strong>{name}</strong>
+          <small>{businesses.length > 1 ? `${businesses.length} businesses` : category || "Business"}</small>
+        </span>
+        <ChevronDown size={16} className={`overview-business-chevron${open ? " is-open" : ""}`} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="overview-business-menu" role="listbox" aria-label="All businesses">
+          {(businesses.length > 0 ? businesses : current ? [current] : []).map((business) => {
+            const isSelected = business.id === (current?.id ?? data.business.id);
+            return (
+              <button
+                key={business.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`overview-business-option${isSelected ? " is-selected" : ""}`}
+                onClick={() => selectBusiness(business)}
+              >
+                <span className="overview-business-avatar is-initial" aria-hidden="true">
+                  {business.logo_url ? <img src={business.logo_url} alt="" /> : businessInitial(business.name)}
+                </span>
+                <span className="overview-business-trigger-copy">
+                  <strong>{business.name}</strong>
+                  <small>{business.category || "Business"}</small>
+                </span>
+              </button>
+            );
+          })}
+          <Link className="overview-business-manage" to="/app/business" onClick={() => setOpen(false)}>
+            Manage businesses
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function OverviewPage() {
   const {
     data,
     setData,
-    clearSession,
     notify,
     userName,
     userEmail,
+    clearSession,
     subscriptionInfo,
     subscriptionStatus,
     openUpgradeModal,
@@ -569,9 +699,12 @@ function OverviewPage() {
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [dashboardStatus, setDashboardStatus] = useState<"loading" | "ready" | "error" | "empty">("loading");
   const [dashboardError, setDashboardError] = useState("");
+  const [creditWallet, setCreditWallet] = useState<AICreditWallet | null>(null);
+  const [creditWalletStatus, setCreditWalletStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [creditWalletError, setCreditWalletError] = useState("");
+  const [creditWalletRetryCount, setCreditWalletRetryCount] = useState(0);
+  const [serviceCount, setServiceCount] = useState(0);
   const [recentEnquiries, setRecentEnquiries] = useState<DashboardEnquiry[]>([]);
-  const [recentStatus, setRecentStatus] = useState<"loading" | "ready" | "error" | "missing">("loading");
-  const [recentError, setRecentError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [copiedPageLink, setCopiedPageLink] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -579,73 +712,108 @@ function OverviewPage() {
 
   useEffect(() => {
     let active = true;
-    setDashboard(null);
-    setDashboardError("");
+    setCreditWalletStatus("loading");
+    setCreditWalletError("");
+    fetchAICreditWallet()
+      .then((wallet) => {
+        if (!active) return;
+        setCreditWallet(wallet);
+        setCreditWalletStatus("ready");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setCreditWalletError(error instanceof Error ? error.message : "Unable to load AI credits.");
+        setCreditWalletStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [creditWalletRetryCount]);
+
+  useEffect(() => {
+    let active = true;
 
     if (typeof businessId !== "number" || !Number.isSafeInteger(businessId) || businessId < 1) {
+      setDashboard(null);
+      setRecentEnquiries([]);
+      setServiceCount(0);
       setDashboardStatus("empty");
-      setRecentStatus("missing");
       return () => {
         active = false;
       };
     }
 
     setDashboardStatus("loading");
-    api
-      .get(`/dashboard?business_id=${encodeURIComponent(String(businessId))}`)
-      .then((response) => {
-        if (!isDashboardSummary(response)) {
+    setDashboardError("");
+
+    const load = async () => {
+      try {
+        const [dashboardResult, enquiryResult, serviceResult] = await Promise.allSettled([
+          api.get(`/dashboard?business_id=${encodeURIComponent(String(businessId))}`),
+          api.get(`/enquiries?business_id=${encodeURIComponent(String(businessId))}`),
+          api.get(`/services/business/${encodeURIComponent(String(businessId))}`),
+        ]);
+
+        if (!active) return;
+
+        if (dashboardResult.status === "rejected") {
+          const error = dashboardResult.reason;
+          if (error instanceof ApiError && error.status === 401) {
+            clearSession();
+            navigate("/login", { replace: true });
+            return;
+          }
+          throw error;
+        }
+
+        if (!isDashboardSummary(dashboardResult.value)) {
           throw new Error("The dashboard response was incomplete or invalid.");
         }
-        if (active) {
-          setDashboard(response);
-          setData((current) => ({
-            ...current,
-            business: {
-              ...current.business,
-              name: response.business_name,
-              slug: response.username,
-              isPublished: response.is_published,
-            },
-          }));
-          setDashboardStatus("ready");
+
+        const summary = dashboardResult.value;
+        setDashboard(summary);
+        setData((current) => ({
+          ...current,
+          business: {
+            ...current.business,
+            name: summary.business_name,
+            slug: summary.username,
+            isPublished: summary.is_published,
+          },
+        }));
+
+        if (enquiryResult.status === "fulfilled" && Array.isArray(enquiryResult.value) && enquiryResult.value.every(isEnquiryApiRecord)) {
+          setRecentEnquiries(
+            enquiryResult.value
+              .filter((enquiry) => enquiry.business_id === businessId)
+              .map(toDashboardEnquiry)
+              .slice(0, 3),
+          );
+        } else {
+          setRecentEnquiries([]);
         }
-      })
-      .catch((error: unknown) => {
+
+        if (typeof summary.total_services === "number") {
+          setServiceCount(summary.total_services);
+        } else if (serviceResult.status === "fulfilled" && Array.isArray(serviceResult.value)) {
+          setServiceCount(
+            serviceResult.value.filter(
+              (service) => isServiceApiRecord(service) && service.business_id === businessId,
+            ).length,
+          );
+        } else {
+          setServiceCount(0);
+        }
+
+        setDashboardStatus("ready");
+      } catch (error) {
         if (!active) return;
-        if (error instanceof ApiError && error.status === 401) {
-          clearSession();
-          navigate("/login", { replace: true });
-          return;
-        }
         setDashboardError(error instanceof Error ? error.message : "Unable to load dashboard data.");
         setDashboardStatus("error");
-      });
+      }
+    };
 
-    setRecentStatus("loading");
-    setRecentError("");
-    api
-      .get(`/enquiries?business_id=${encodeURIComponent(String(businessId))}`)
-      .then((response) => {
-        if (!Array.isArray(response) || !response.every(isEnquiryApiRecord) ||
-          response.some((enquiry) => enquiry.business_id !== businessId)) {
-          throw new Error("The recent enquiries response was incomplete or invalid.");
-        }
-        if (active) {
-          setRecentEnquiries(response.map(toDashboardEnquiry).slice(0, 3));
-          setRecentStatus("ready");
-        }
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        if (error instanceof ApiError && error.status === 401) {
-          clearSession();
-          navigate("/login", { replace: true });
-          return;
-        }
-        setRecentError(error instanceof Error ? error.message : "Unable to load recent enquiries.");
-        setRecentStatus("error");
-      });
+    void load();
 
     return () => {
       active = false;
@@ -667,6 +835,9 @@ function OverviewPage() {
   const planPresentation = subscriptionInfo
     ? getSubscriptionPresentation(subscriptionInfo)
     : null;
+  const businessName = dashboard?.business_name || data.business.name || "your business";
+  const isPublished = dashboard?.is_published ?? false;
+  const newEnquiryCount = recentEnquiries.filter((enquiry) => enquiry.status === "new").length;
 
   const copyPageLink = async () => {
     if (!pageUrl) {
@@ -683,15 +854,8 @@ function OverviewPage() {
     }
   };
 
+  if (dashboardStatus === "loading") return <OverviewSkeleton />;
   if (dashboardStatus !== "ready" || !dashboard) {
-    if (dashboardStatus === "loading") return <OverviewSkeleton />;
-    const stateMessage =
-      dashboardStatus === "error"
-          ? dashboardError
-          : dashboardStatus === "empty"
-            ? "You don't have a business profile yet. Create one to set up your dashboard."
-            : "Your dashboard is not available.";
-
     return (
       <div className="page-stack">
         <PageHeading
@@ -700,8 +864,16 @@ function OverviewPage() {
           description="A snapshot of your business and what’s coming your way."
         />
         <div className="dashboard-state" role={dashboardStatus === "error" ? "alert" : "status"}>
-          <p>{stateMessage}</p>
-          {dashboardStatus === "empty" && <Button asChild variant="accent"><Link to="/app/business">Set up your business</Link></Button>}
+          <p>
+            {dashboardStatus === "error"
+              ? dashboardError
+              : "You don't have a business profile yet. Create one to set up your dashboard."}
+          </p>
+          {dashboardStatus === "empty" && (
+            <Button asChild variant="accent">
+              <Link to="/app/business">Set up your business</Link>
+            </Button>
+          )}
           {dashboardStatus === "error" && (
             <Button variant="outline" onClick={() => setRetryCount((count) => count + 1)}>
               Try again
@@ -714,11 +886,43 @@ function OverviewPage() {
 
   const firstName = getFirstName(userName, userEmail);
   const greeting = getTimeGreeting();
+  const productCount = dashboard.total_products;
+  const portfolioCount = dashboard.total_portfolio;
+  const testimonialCount = dashboard.total_testimonials;
   const tasks = [
-    { title: "Complete your business profile", detail: `Set up ${dashboard.business_name}.`, done: Boolean(dashboard.business_name), to: "/app/business" },
-    { title: "Add products to your page", detail: `${dashboard.total_products} product${dashboard.total_products === 1 ? "" : "s"} on your page.`, done: dashboard.total_products > 0, to: "/app/offerings" },
-    { title: "Showcase your best work", detail: `${dashboard.total_portfolio} portfolio item${dashboard.total_portfolio === 1 ? "" : "s"}.`, done: dashboard.total_portfolio > 0, to: "/app/portfolio" },
-    { title: "Add a little social proof", detail: `${dashboard.total_testimonials} testimonial${dashboard.total_testimonials === 1 ? "" : "s"} featured.`, done: dashboard.total_testimonials > 0, to: "/app/testimonials" },
+    {
+      title: "Complete your business profile",
+      detail: `${businessName} profile looks ready.`,
+      done: Boolean(dashboard.business_name),
+      to: "/app/business",
+    },
+    {
+      title: "Add products to your page",
+      detail: `${productCount} product${productCount === 1 ? "" : "s"} on your page.`,
+      done: productCount > 0,
+      to: "/app/offerings",
+    },
+    {
+      title: "Add services to your page",
+      detail: `${serviceCount} service${serviceCount === 1 ? "" : "s"} on your page.`,
+      done: serviceCount > 0,
+      to: "/app/offerings",
+    },
+    {
+      title: "Showcase your best work",
+      detail: `${portfolioCount} portfolio item${portfolioCount === 1 ? "" : "s"}.`,
+      done: portfolioCount > 0,
+      to: "/app/portfolio",
+    },
+    {
+      title: "Add a little social proof",
+      detail:
+        testimonialCount > 0
+          ? `${testimonialCount} testimonial${testimonialCount === 1 ? "" : "s"} featured.`
+          : "Send a review link to your first happy customer.",
+      done: testimonialCount > 0,
+      to: "/app/testimonials",
+    },
   ];
   const completedCount = tasks.filter((task) => task.done).length;
   const progress = Math.round((completedCount / tasks.length) * 100);
@@ -731,130 +935,139 @@ function OverviewPage() {
       note: "Total views",
       emptyCta: null,
       to: "/app/business",
+      tone: "blue" as const,
       icon: <Eye />,
-    },
-    {
-      label: "Portfolio items",
-      value: dashboard.total_portfolio,
-      note: "On your page",
-      emptyCta: "Add your first project +",
-      to: "/app/portfolio",
-      icon: <FileImage />,
-    },
-    {
-      label: "Products",
-      value: dashboard.total_products,
-      note: "On your page",
-      emptyCta: "Add your first offering +",
-      to: "/app/offerings",
-      icon: <PackageOpen />,
-    },
-    {
-      label: "Testimonials collected",
-      value: dashboard.total_testimonials,
-      note: "Social proof",
-      emptyCta: "Collect your first review +",
-      to: "/app/testimonials",
-      icon: <Star />,
     },
     {
       label: "Enquiries",
       value: dashboard.total_enquiries,
-      note: "Total enquiries",
+      note:
+        newEnquiryCount > 0
+          ? `• ${newEnquiryCount} new, needs reply`
+          : "Total enquiries",
       emptyCta: null,
       to: "/app/enquiries",
-      icon: <Users />,
+      tone: "purple" as const,
+      icon: <Flag />,
+    },
+    {
+      label: "Products",
+      value: productCount,
+      note: "On your page",
+      emptyCta: "Add your first product →",
+      to: "/app/offerings",
+      tone: "green" as const,
+      icon: <ShoppingBag />,
+    },
+    {
+      label: "Services",
+      value: serviceCount,
+      note: "On your page",
+      emptyCta: "Add your first service →",
+      to: "/app/offerings",
+      tone: "teal" as const,
+      icon: <Wrench />,
+    },
+    {
+      label: "Portfolio items",
+      value: portfolioCount,
+      note: "On your page",
+      emptyCta: "Add your first project →",
+      to: "/app/portfolio",
+      tone: "amber" as const,
+      icon: <FolderOpen />,
+    },
+    {
+      label: "Testimonials",
+      value: testimonialCount,
+      note: "Social proof",
+      emptyCta: "Collect your first review →",
+      to: "/app/testimonials",
+      tone: "pink" as const,
+      icon: <Star />,
     },
   ];
 
   return (
     <div className="page-stack overview-page">
-      <header className="overview-greeting">
-        <div className="page-eyebrow">YOUR WORKSPACE</div>
-        <h1 className="type-display">{greeting}, {firstName}.</h1>
-        <p className="overview-business-subtitle">{dashboard.business_name}</p>
-        <p className="overview-greeting-copy">
-          A little snapshot of your page, and what’s coming your way.
-        </p>
+      <header className="overview-greeting overview-greeting-row">
+        <div className="overview-greeting-copy-block">
+          <div className="page-eyebrow">YOUR WORKSPACE</div>
+          <h1 className="type-display">{greeting}, {firstName}.</h1>
+          <p className="overview-greeting-copy">
+            A little snapshot of {businessName}, and what’s coming your way.
+          </p>
+        </div>
+        <OverviewBusinessSwitcher />
       </header>
 
-      <section className="metric-grid overview-metric-grid" aria-label="Dashboard metrics">
-        {stats.map((stat) => (
-          <StatCard key={stat.label} {...stat} />
-        ))}
-      </section>
-
-      <div className="overview-layout">
+      <div className="overview-dashboard">
         <div className="overview-primary">
-          {allDone ? (
-            <div className="overview-complete-banner" role="status">
-              <Check size={16} />
-              <span>You’re all set — your page has the essentials in place.</span>
-            </div>
-          ) : (
-            <Card className="setup-card">
-              <CardHeader className="setup-header">
-                <div>
-                  <CardTitle className="overview-card-title">Make your page feel like you</CardTitle>
-                  <p>Four simple steps to help good-fit clients find you.</p>
-                </div>
-                <Badge>
-                  {completedCount} of {tasks.length} complete · {progress}%
-                </Badge>
-              </CardHeader>
-              <CardContent>
-                <div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-                  <span style={{ width: `${progress}%` }} />
-                </div>
-                <div className="checklist">
-                  {tasks.map((task) => {
-                    const isNext = nextTask?.title === task.title;
-                    return (
-                      <button
-                        className={`checklist-item ${task.done ? "is-complete" : ""} ${isNext ? "is-next" : ""}`}
-                        type="button"
-                        key={task.title}
-                        onClick={() => navigate(task.to)}
-                      >
-                        <span className={`check-circle ${task.done ? "is-done" : ""}`}>
-                          {task.done && <Check size={14} />}
-                        </span>
-                        <span className="checklist-copy">
-                          <strong>{task.title}</strong>
-                          <small>{task.detail}</small>
-                        </span>
-                        {isNext ? (
-                          <span className="checklist-start">Start</span>
-                        ) : (
-                          <ArrowRight size={16} />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+          <section className="overview-metric-bento" aria-label="Dashboard metrics">
+            {stats.map((stat) => (
+              <StatCard key={stat.label} {...stat} />
+            ))}
+          </section>
 
-          <SetupFeedbackPrompt visible={Boolean(dashboard.is_published) || allDone} />
+          <Card className="setup-card">
+            <CardHeader className="setup-header">
+              <div>
+                <CardTitle className="overview-card-title">Make your page feel like you</CardTitle>
+                <p>A few simple steps to help good-fit clients find {businessName}.</p>
+              </div>
+              <Badge className="overview-setup-badge">
+                {completedCount} of {tasks.length} · {progress}%
+              </Badge>
+            </CardHeader>
+            <CardContent>
+              <div
+                className="progress-track overview-setup-track"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress}
+              >
+                <span style={{ width: `${progress}%` }} />
+              </div>
+              <div className="checklist">
+                {tasks.map((task) => {
+                  const isNext = !allDone && nextTask?.title === task.title;
+                  return (
+                    <button
+                      className={`checklist-item ${task.done ? "is-complete" : ""} ${isNext ? "is-next" : ""}`}
+                      type="button"
+                      key={task.title}
+                      onClick={() => navigate(task.to)}
+                    >
+                      <span className={`check-circle ${task.done ? "is-done" : ""}`}>
+                        {task.done && <Check size={14} />}
+                      </span>
+                      <span className="checklist-copy">
+                        <strong>{task.title}</strong>
+                        <small>{task.detail}</small>
+                      </span>
+                      {isNext ? <span className="checklist-start">Start</span> : null}
+                      <ArrowRight size={16} />
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <SetupFeedbackPrompt visible={isPublished || allDone} />
 
           <Card className="recent-card">
             <CardHeader className="recent-head">
-              <CardTitle className="overview-card-title">Recent enquiries</CardTitle>
+              <div>
+                <CardTitle className="overview-card-title">Recent enquiries</CardTitle>
+                <p>People who reached out through your page.</p>
+              </div>
               <Link to="/app/enquiries">
-                See all <ArrowUpRight size={14} />
+                See all <ArrowRight size={14} />
               </Link>
             </CardHeader>
             <CardContent className="recent-list">
-              {recentStatus === "loading" && <RecentEnquiriesSkeleton />}
-              {recentStatus === "error" && (
-                <div className="recent-loading-error" role="alert">
-                  {recentError}
-                  <Button variant="outline" size="sm" onClick={() => setRetryCount((count) => count + 1)}>
-                    Retry
-                  </Button>
-                </div>
-              )}
               {recentEnquiries.map((lead) => (
                 <div className="recent-lead" key={lead.id}>
                   <span className="lead-avatar">
@@ -868,15 +1081,21 @@ function OverviewPage() {
                     <strong>{lead.name}</strong>
                     <small>{lead.email}</small>
                   </span>
-                  <Badge className={`lead-status ${lead.status}`}>
-                    {`${lead.status[0].toUpperCase()}${lead.status.slice(1)}`}
-                  </Badge>
+                  <div className="recent-lead-meta">
+                    <span className="recent-lead-time">Today</span>
+                    <Badge className={`lead-status ${lead.status}`}>
+                      {`${lead.status[0].toUpperCase()}${lead.status.slice(1)}`}
+                    </Badge>
+                    <Button asChild variant="outline" size="sm" className="recent-lead-view">
+                      <Link to="/app/enquiries">Reply</Link>
+                    </Button>
+                  </div>
                 </div>
               ))}
-              {recentStatus === "ready" && recentEnquiries.length === 0 && (
+              {recentEnquiries.length === 0 && (
                 <div className="overview-empty-state">
                   <MessageCircle size={18} />
-                  <p>No enquiries yet. Share your link to start getting leads.</p>
+                  <p>No enquiries yet for {businessName}. Share your link to start getting leads.</p>
                   <Button type="button" variant="outline" onClick={() => void copyPageLink()}>
                     <Copy size={14} /> {copiedPageLink ? "Copied!" : "Copy link"}
                   </Button>
@@ -893,9 +1112,9 @@ function OverviewPage() {
                 <CardTitle className="overview-card-title">Your page</CardTitle>
                 <p>One link. All the good stuff.</p>
               </div>
-              <span className={`publish-badge ${dashboard.is_published ? "" : "is-draft"}`}>
+              <span className={`publish-badge ${isPublished ? "" : "is-draft"}`}>
                 <i />
-                {dashboard.is_published ? "Published" : "Draft"}
+                {isPublished ? "Published" : "Draft"}
               </span>
             </CardHeader>
             <CardContent>
@@ -915,9 +1134,9 @@ function OverviewPage() {
                   {copiedPageLink ? "Copied" : "Copy"}
                 </Button>
               </div>
-              <div className="published-preview-thumb" aria-hidden="true">
-                <span className="status-dot" />
-                <strong>{dashboard.business_name}</strong>
+              <div className="published-preview-panel" aria-hidden="true">
+                <div className="published-preview-cover" />
+                <strong>{businessName}</strong>
                 <small>Live preview</small>
               </div>
               <div className="published-actions">
@@ -969,7 +1188,7 @@ function OverviewPage() {
                     </div>
                   )}
                 </div>
-                <Button asChild variant="accent">
+                <Button asChild>
                   <Link to="/app/business">
                     <Pencil size={14} /> Edit page
                   </Link>
@@ -978,17 +1197,71 @@ function OverviewPage() {
             </CardContent>
           </Card>
 
-          {subscriptionStatus === "ready" && planPresentation && (
-            <div className="overview-plan-banner">
+          <Card className="overview-credits-card">
+            <CardHeader className="overview-credits-head">
               <div>
-                <span className="account-plan-badge">{planPresentation.label}</span>
-                <p>Your current workspace plan.</p>
+                <CardTitle className="overview-card-title">AI credits</CardTitle>
+                <p>Shared across all your businesses.</p>
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={openUpgradeModal}>
+              {subscriptionStatus === "ready" && planPresentation ? (
+                <span className="account-plan-badge">{planPresentation.label}</span>
+              ) : null}
+            </CardHeader>
+            <CardContent>
+              {creditWalletStatus === "loading" && (
+                <p className="overview-credits-account-note" role="status">Loading your AI credit balance…</p>
+              )}
+              {creditWalletStatus === "error" && (
+                <div className="overview-credits-error" role="alert">
+                  <p>{creditWalletError}</p>
+                  <button
+                    type="button"
+                    className="overview-credits-manage"
+                    onClick={() => setCreditWalletRetryCount((count) => count + 1)}
+                  >
+                    Retry wallet
+                  </button>
+                </div>
+              )}
+              {creditWallet && (
+                <>
+                  <div className="overview-credits-hero">
+                    <div>
+                      <strong>{creditWallet.total_available_credits}</strong>
+                      <span>Total available credits</span>
+                    </div>
+                    <p>10 credits per generation</p>
+                  </div>
+                  <div className="overview-credits-breakdown">
+                    <div className={`overview-credits-row${creditWallet.monthly_credits_balance > 0 ? " is-active" : ""}`}>
+                      <span>Monthly credits</span>
+                      <div className="overview-credits-bar-wrap" aria-hidden="true">
+                        <span style={{ width: `${creditWallet.monthly_credit_allowance
+                          ? Math.min(100, creditWallet.monthly_credits_balance / creditWallet.monthly_credit_allowance * 100)
+                          : 0}%` }} />
+                      </div>
+                      <strong>{creditWallet.monthly_credits_balance} / {creditWallet.monthly_credit_allowance}</strong>
+                    </div>
+                    <div className={`overview-credits-row${creditWallet.purchased_credits_balance > 0 ? " is-active" : ""}`}>
+                      <span>Purchased credits</span>
+                      <div className="overview-credits-bar-wrap" aria-hidden="true">
+                        <span style={{ width: `${creditWallet.total_available_credits
+                          ? creditWallet.purchased_credits_balance / creditWallet.total_available_credits * 100
+                          : 0}%` }} />
+                      </div>
+                      <strong>{creditWallet.purchased_credits_balance}</strong>
+                    </div>
+                  </div>
+                </>
+              )}
+              <p className="overview-credits-account-note">
+                Your plan stays on the account. Page stats above are for {businessName}.
+              </p>
+              <button type="button" className="overview-credits-manage" onClick={openUpgradeModal}>
                 Manage plan
-              </Button>
-            </div>
-          )}
+              </button>
+            </CardContent>
+          </Card>
 
           <OverviewReferralCard />
         </div>
@@ -1004,6 +1277,7 @@ function StatCard({
   emptyCta,
   to,
   icon,
+  tone = "neutral",
 }: {
   label: string;
   value: number;
@@ -1011,17 +1285,19 @@ function StatCard({
   emptyCta: string | null;
   to: string;
   icon: ReactNode;
+  tone?: "neutral" | "blue" | "purple" | "green" | "teal" | "amber" | "pink";
 }) {
+  const showEmpty = value === 0 && emptyCta;
   return (
     <Link to={to} className="metric-card-link">
       <Card className="metric-card">
         <div className="metric-top">
           <span>{label}</span>
-          <span className="metric-icon">{icon}</span>
+          <span className={`metric-icon tone-${tone}`}>{icon}</span>
         </div>
         <div className="metric-value tabular-nums">{value.toLocaleString()}</div>
-        <div className="metric-note">
-          {value === 0 && emptyCta ? emptyCta : note}
+        <div className={`metric-note${showEmpty ? " is-cta" : ""}`}>
+          {showEmpty ? emptyCta : note}
         </div>
       </Card>
     </Link>
@@ -2453,25 +2729,197 @@ function EnquiriesPage() {
 function HelpPage() {
   const { open } = useFeedback();
   return (
-    <div className="page-stack">
+    <div className="page-stack account-surface help-page">
       <PageHeading
         eyebrow="SUPPORT"
         title="Help & support"
         description="Tell us what broke, or what you’d like to see next."
       />
-      <Card className="settings-card">
-        <CardHeader>
-          <CardTitle>Send feedback</CardTitle>
-          <p>A bug report and a feature idea both land with the team.</p>
+      <div className="help-support-intro">
+        <h2>Send feedback</h2>
+        <p>A bug report and a feature idea both land with the team.</p>
+      </div>
+      <div className="help-support-grid">
+        <Card className="settings-card help-support-card">
+          <CardHeader>
+            <span className="account-icon"><Bug size={18} /></span>
+            <CardTitle>Report a bug</CardTitle>
+            <p>Tell us what broke so the team can look into it.</p>
+          </CardHeader>
+          <CardContent>
+            <Button type="button" variant="accent" onClick={() => open({ category: "bug_report", source: "help" })}>
+              <Bug size={16} /> Report a bug
+            </Button>
+          </CardContent>
+        </Card>
+        <Card className="settings-card help-support-card">
+          <CardHeader>
+            <span className="account-icon"><Lightbulb size={18} /></span>
+            <CardTitle>Request a feature</CardTitle>
+            <p>Share what you’d like to see next in Prooflynk.</p>
+          </CardHeader>
+          <CardContent>
+            <Button type="button" variant="outline" onClick={() => open({ category: "feature_request", source: "help" })}>
+              <Lightbulb size={16} /> Request a feature
+            </Button>
+          </CardContent>
+        </Card>
+        <Card className="settings-card help-support-card">
+          <CardHeader>
+            <span className="account-icon"><Mail size={18} /></span>
+            <CardTitle>Email the team</CardTitle>
+            <p>Reach Prooflynk directly if you’d rather write in.</p>
+          </CardHeader>
+          <CardContent>
+            <a className="help-support-mail" href="mailto:hello@prooflynk.app">Email hello@prooflynk.app</a>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function BillingPage() {
+  const { subscriptionInfo, subscriptionStatus, openUpgradeModal } = useProofly();
+  const presentation = subscriptionInfo ? getSubscriptionPresentation(subscriptionInfo) : null;
+  const [creditWallet, setCreditWallet] = useState<AICreditWallet | null>(null);
+  const [creditWalletStatus, setCreditWalletStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [creditWalletError, setCreditWalletError] = useState("");
+  const [creditWalletRetryCount, setCreditWalletRetryCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setCreditWalletStatus("loading");
+    setCreditWalletError("");
+    fetchAICreditWallet()
+      .then((wallet) => {
+        if (!active) return;
+        setCreditWallet(wallet);
+        setCreditWalletStatus("ready");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setCreditWalletError(error instanceof Error ? error.message : "Unable to load AI credits.");
+        setCreditWalletStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [creditWalletRetryCount]);
+
+  const planLabel =
+    subscriptionStatus === "loading"
+      ? "Checking plan…"
+      : presentation?.label ?? "Plan unavailable";
+
+  return (
+    <div className="page-stack account-surface billing-page">
+      <PageHeading
+        eyebrow="ACCOUNT"
+        title="Billing & Usage"
+        description="Review your plan and how you are using Prooflynk."
+      />
+      <Card className="settings-card billing-plan-card">
+        <div className="billing-plan-hero">
+          <div className="billing-plan-copy">
+            <span className="account-icon"><CreditCard size={18} /></span>
+            <div>
+              <p className="account-kicker">Current plan</p>
+              <h2>{planLabel}</h2>
+              <p>Manage your subscription and upgrade when you need more room to grow.</p>
+              <small>This is the plan currently linked to your account.</small>
+            </div>
+          </div>
+          <Button type="button" variant="accent" onClick={() => openUpgradeModal()}>
+            Manage plan
+          </Button>
+        </div>
+        {subscriptionInfo ? (
+          <dl className="billing-plan-meta">
+            <div>
+              <dt>Status</dt>
+              <dd>{subscriptionInfo.status.replace(/[_-]+/g, " ")}</dd>
+            </div>
+            <div>
+              <dt>Access</dt>
+              <dd>{subscriptionInfo.hasAccess ? "Available" : "Not confirmed"}</dd>
+            </div>
+            {subscriptionInfo.planCode ? (
+              <div>
+                <dt>Plan code</dt>
+                <dd>{subscriptionInfo.planCode}</dd>
+              </div>
+            ) : null}
+            {subscriptionInfo.daysRemaining !== null ? (
+              <div>
+                <dt>Days remaining</dt>
+                <dd>{subscriptionInfo.daysRemaining}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+      </Card>
+
+      <Card className="settings-card billing-usage-card">
+        <CardHeader className="billing-usage-head">
+          <div>
+            <CardTitle>AI credits</CardTitle>
+            <p>Shared across all your businesses.</p>
+          </div>
+          {subscriptionStatus === "ready" && presentation ? (
+            <span className="account-plan-badge">{presentation.label}</span>
+          ) : null}
         </CardHeader>
-        <CardContent className="help-support-actions">
-          <Button type="button" variant="accent" onClick={() => open({ category: "bug_report", source: "help" })}>
-            <Bug size={16} /> Report a bug
-          </Button>
-          <Button type="button" variant="outline" onClick={() => open({ category: "feature_request", source: "help" })}>
-            <Lightbulb size={16} /> Request a feature
-          </Button>
-          <a className="help-support-mail" href="mailto:hello@proofly.page">Email hello@proofly.page</a>
+        <CardContent>
+          {creditWalletStatus === "loading" && (
+            <p className="overview-credits-account-note" role="status">Loading your AI credit balance…</p>
+          )}
+          {creditWalletStatus === "error" && (
+            <div className="overview-credits-error" role="alert">
+              <p>{creditWalletError}</p>
+              <button
+                type="button"
+                className="overview-credits-manage"
+                onClick={() => setCreditWalletRetryCount((count) => count + 1)}
+              >
+                Retry wallet
+              </button>
+            </div>
+          )}
+          {creditWallet && (
+            <>
+              <div className="overview-credits-hero">
+                <div>
+                  <strong>{creditWallet.total_available_credits}</strong>
+                  <span>Total available credits</span>
+                </div>
+                <p>10 credits per generation</p>
+              </div>
+              <div className="overview-credits-breakdown">
+                <div className={`overview-credits-row${creditWallet.monthly_credits_balance > 0 ? " is-active" : ""}`}>
+                  <span>Monthly credits</span>
+                  <div className="overview-credits-bar-wrap" aria-hidden="true">
+                    <span style={{ width: `${creditWallet.monthly_credit_allowance
+                      ? Math.min(100, creditWallet.monthly_credits_balance / creditWallet.monthly_credit_allowance * 100)
+                      : 0}%` }} />
+                  </div>
+                  <strong>{creditWallet.monthly_credits_balance} / {creditWallet.monthly_credit_allowance}</strong>
+                </div>
+                <div className={`overview-credits-row${creditWallet.purchased_credits_balance > 0 ? " is-active" : ""}`}>
+                  <span>Purchased credits</span>
+                  <div className="overview-credits-bar-wrap" aria-hidden="true">
+                    <span style={{ width: `${creditWallet.total_available_credits
+                      ? creditWallet.purchased_credits_balance / creditWallet.total_available_credits * 100
+                      : 0}%` }} />
+                  </div>
+                  <strong>{creditWallet.purchased_credits_balance}</strong>
+                </div>
+              </div>
+            </>
+          )}
+          <p className="overview-credits-account-note">
+            Your plan stays on the account.
+          </p>
         </CardContent>
       </Card>
     </div>
@@ -2485,16 +2933,41 @@ function SettingsPage() {
     notify("Your preference has been saved.");
   };
   return (
-    <div className="page-stack">
-      <PageHeading eyebrow="PREFERENCES" title="Settings" description="A few small choices for how your Proofly works." />
+    <div className="page-stack account-surface settings-page">
+      <PageHeading eyebrow="PREFERENCES" title="Settings" description="A few small choices for how your Prooflynk works." />
       <Card className="settings-card">
-        <CardHeader><CardTitle>Your account</CardTitle><p>This is the email associated with your Proofly account.</p></CardHeader>
+        <CardHeader>
+          <span className="account-icon"><Users size={18} /></span>
+          <CardTitle>Your account</CardTitle>
+          <p>This is the email associated with your Prooflynk account.</p>
+        </CardHeader>
         <CardContent>
-          <div className="setting-row"><div className="setting-avatar">{userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A"}</div><div><strong>{userEmail}</strong><small>Account email</small></div></div>
-          <div className="account-page-links">
-            <Link to="/app/profile">Profile and password</Link>
-            <Link to="/app/sessions">Active sessions</Link>
+          <div className="setting-row account-identity-row">
+            <div className="setting-avatar">{userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A"}</div>
+            <div><strong>{userEmail}</strong><small>Account email</small></div>
           </div>
+          <div className="account-page-links settings-account-links">
+            <Link to="/app/profile">
+              <KeyRound size={15} />
+              Profile and password
+              <ArrowRight size={15} />
+            </Link>
+            <Link to="/app/sessions">
+              <ShieldCheck size={15} />
+              Active sessions
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="settings-card">
+        <CardHeader>
+          <span className="account-icon"><Monitor size={18} /></span>
+          <CardTitle>Appearance</CardTitle>
+          <p>Switch between light and dark dashboard themes.</p>
+        </CardHeader>
+        <CardContent>
           <div className="setting-row theme-setting-row">
             <div>
               <strong>Appearance</strong>
@@ -2502,6 +2975,16 @@ function SettingsPage() {
             </div>
             <ThemeToggle className="theme-toggle-labeled" showLabel />
           </div>
+        </CardContent>
+      </Card>
+
+      <Card className="settings-card">
+        <CardHeader>
+          <span className="account-icon"><Bell size={18} /></span>
+          <CardTitle>Notifications and visibility</CardTitle>
+          <p>Choose what Prooflynk can send and show publicly.</p>
+        </CardHeader>
+        <CardContent>
           <SettingToggle title="Enquiry email alerts" description="Get a note when a new client reaches out." checked={data.settings.emailAlerts} onChange={(value) => updateSetting("emailAlerts", value)} />
           <SettingToggle title="Search engine visibility" description="Allow search engines to index your public page." checked={data.settings.searchIndexing} onChange={(value) => updateSetting("searchIndexing", value)} />
         </CardContent>

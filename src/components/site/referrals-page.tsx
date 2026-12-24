@@ -543,24 +543,25 @@ export function OverviewReferralCard() {
                 <p>
                   {summary.qualifiedCount} of {REFERRAL_REWARD_TARGET} invited
                   {progress.remainingForNext > 0
-                    ? ` · ${progress.remainingForNext} more to reward`
+                    ? ` · ${progress.remainingForNext} more to unlock`
                     : ""}
                 </p>
               </div>
             </div>
             <div
-              className="progress-track overview-referral-banner-track"
+              className="overview-referral-segments"
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={REFERRAL_REWARD_TARGET}
               aria-valuenow={progress.displayProgress}
             >
-              <span style={{ width: `${progress.progressPercent}%` }} />
+              {Array.from({ length: REFERRAL_REWARD_TARGET }, (_, index) => (
+                <span key={index} className={index < progress.displayProgress ? "is-filled" : ""} />
+              ))}
             </div>
             <div className="overview-referral-banner-actions">
-              <Button type="button" size="sm" variant="accent" onClick={() => void handleInvite()}>
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-                {copied ? "Copied" : "Invite"}
+              <Button type="button" className="overview-referral-invite" onClick={() => void handleInvite()}>
+                {copied ? "Link copied" : "Invite friends"}
               </Button>
               <Button asChild size="sm" variant="ghost">
                 <Link to="/app/referrals">Details</Link>

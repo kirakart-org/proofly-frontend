@@ -1,6 +1,7 @@
 import { BusinessLogo } from "./shared";
 import { getSocialItems } from "./utils";
 import type { Business } from "../../../types";
+import { BrandLogo } from "../brand-logo";
 
 export function PublicFooter({ business }: { business: Business }) {
   const socials = getSocialItems(business.socialLinks);
@@ -21,7 +22,9 @@ export function PublicFooter({ business }: { business: Business }) {
         <p className="pp-footer-meta">
           © {new Date().getFullYear()} {business.name}
           <span aria-hidden="true"> · </span>
-          <a href="https://prooflynk.app" target="_blank" rel="noopener noreferrer">Powered by Prooflynk</a>
+          <a href="https://prooflynk.app" target="_blank" rel="noopener noreferrer" aria-label="Powered by Prooflynk">
+            Powered by <BrandLogo height={18} />
+          </a>
         </p>
       </div>
     </footer>
