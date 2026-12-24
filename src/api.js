@@ -17,6 +17,10 @@ function getUrl(path) {
   return `${API_BASE_URL}${versionedPath}`;
 }
 
+function getWebSocketUrl(path) {
+  return getUrl(path).replace(/^http/, "ws");
+}
+
 export class ApiError extends Error {
   constructor(message, status, details) {
     super(message);
@@ -200,6 +204,8 @@ export const api = {
   patch: (path, body, options) => request("PATCH", path, body, options),
   delete: (path, options) => request("DELETE", path, undefined, options),
   refreshAccessToken,
+  getAccessToken: () => accessToken,
+  getWebSocketUrl,
   setAccessToken,
   setSessionExpiredHandler,
   setPlanLimitReachedHandler,

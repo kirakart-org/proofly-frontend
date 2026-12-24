@@ -57,6 +57,42 @@ export function isBusinessApiProfile(value: unknown): value is BusinessApiProfil
   );
 }
 
+function coerceBusinessProfile(value: unknown): BusinessApiProfile | null {
+  const raw = unwrapBusinessApiProfile(value);
+  if (typeof raw !== "object" || raw === null) return null;
+
+  const record = { ...(raw as Record<string, unknown>) };
+  if (typeof record.theme !== "string" || !record.theme.trim()) record.theme = "violet";
+  if (typeof record.is_published !== "boolean") record.is_published = Boolean(record.is_published);
+
+  const links: Record<string, string> = {};
+  if (typeof record.social_links === "object" && record.social_links !== null && !Array.isArray(record.social_links)) {
+    for (const [key, item] of Object.entries(record.social_links as Record<string, unknown>)) {
+      if (typeof item === "string") links[key] = item;
+    }
+  }
+  record.social_links = links;
+
+  return isBusinessApiProfile(record) ? record : null;
+}
+
+export function readBusinessList(value: unknown): BusinessApiProfile[] {
+  const collection =
+    typeof value === "object" && value !== null && "businesses" in value
+      ? (value as { businesses: unknown }).businesses
+      : value;
+  if (!Array.isArray(collection)) return [];
+
+  const businesses: BusinessApiProfile[] = [];
+  for (const item of collection) {
+    const profile = coerceBusinessProfile(item);
+    if (profile && !businesses.some((business) => business.id === profile.id)) {
+      businesses.push(profile);
+    }
+  }
+  return businesses;
+}
+
 export function toBusinessDraft(profile: BusinessApiProfile, tagline = ""): Business {
   return {
     id: profile.id,

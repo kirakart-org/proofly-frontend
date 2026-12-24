@@ -27,6 +27,8 @@ type ApiClient = {
   patch(path: string, body?: unknown, options?: RequestOptions): Promise<unknown>;
   delete(path: string, options?: RequestOptions): Promise<unknown>;
   refreshAccessToken(): Promise<string>;
+  getAccessToken(): string | null;
+  getWebSocketUrl(path: string): string;
   setAccessToken(token: string | null): void;
   setSessionExpiredHandler(handler: () => void): void;
   setPlanLimitReachedHandler(

@@ -1,4 +1,5 @@
 import type { Business, Offering, Project, Testimonial } from "../../types";
+import { isCurrencyCode } from "../currency";
 
 export type WebsiteSectionId =
   | "hero"
@@ -35,7 +36,15 @@ export type WebsiteVersion = {
 export type WebsiteDraftState = {
   config: WebsiteConfig;
   versions: WebsiteVersion[];
+  editorContent: WebsiteEditorContent | null;
   error: string;
+};
+
+export type WebsiteEditorContent = {
+  business: Business;
+  offerings: Offering[];
+  projects: Project[];
+  testimonials: Testimonial[];
 };
 
 const SECTION_ORDER: WebsiteSectionId[] = [
@@ -142,7 +151,77 @@ function isBusiness(value: unknown): value is Business {
     typeof business.phone === "string" &&
     typeof business.instagram === "string" &&
     typeof business.coverImage === "string" &&
-    typeof business.isPublished === "boolean"
+    typeof business.isPublished === "boolean" &&
+    (business.id === undefined || (typeof business.id === "number" && Number.isSafeInteger(business.id))) &&
+    (business.logoUrl === undefined || typeof business.logoUrl === "string") &&
+    (business.theme === undefined || typeof business.theme === "string") &&
+    (business.socialLinks === undefined ||
+      (typeof business.socialLinks === "object" &&
+        business.socialLinks !== null &&
+        !Array.isArray(business.socialLinks) &&
+        Object.values(business.socialLinks).every((link) => typeof link === "string")))
+  );
+}
+
+function isOffering(value: unknown): value is Offering {
+  if (typeof value !== "object" || value === null) return false;
+  const offering = value as Record<string, unknown>;
+  return (
+    typeof offering.id === "string" &&
+    (offering.type === "Product" || offering.type === "Service") &&
+    typeof offering.title === "string" &&
+    typeof offering.description === "string" &&
+    typeof offering.price === "string" &&
+    typeof offering.image === "string" &&
+    (offering.category === undefined || typeof offering.category === "string") &&
+    (offering.currency === undefined || isCurrencyCode(offering.currency)) &&
+    (offering.contactUrl === undefined || typeof offering.contactUrl === "string") &&
+    (offering.isVisible === undefined || typeof offering.isVisible === "boolean") &&
+    (offering.source === undefined || offering.source === "service")
+  );
+}
+
+function isProject(value: unknown): value is Project {
+  if (typeof value !== "object" || value === null) return false;
+  const project = value as Record<string, unknown>;
+  return (
+    typeof project.id === "string" &&
+    typeof project.title === "string" &&
+    typeof project.category === "string" &&
+    typeof project.caption === "string" &&
+    typeof project.image === "string" &&
+    (project.projectUrl === undefined || typeof project.projectUrl === "string") &&
+    (project.isVisible === undefined || typeof project.isVisible === "boolean")
+  );
+}
+
+function isTestimonial(value: unknown): value is Testimonial {
+  if (typeof value !== "object" || value === null) return false;
+  const testimonial = value as Record<string, unknown>;
+  return (
+    typeof testimonial.id === "string" &&
+    typeof testimonial.name === "string" &&
+    typeof testimonial.role === "string" &&
+    typeof testimonial.rating === "number" &&
+    Number.isFinite(testimonial.rating) &&
+    typeof testimonial.review === "string" &&
+    typeof testimonial.date === "string" &&
+    (testimonial.photoUrl === undefined || typeof testimonial.photoUrl === "string") &&
+    (testimonial.isVisible === undefined || typeof testimonial.isVisible === "boolean")
+  );
+}
+
+function isWebsiteEditorContent(value: unknown): value is WebsiteEditorContent {
+  if (typeof value !== "object" || value === null) return false;
+  const content = value as Record<string, unknown>;
+  return (
+    isBusiness(content.business) &&
+    Array.isArray(content.offerings) &&
+    content.offerings.every(isOffering) &&
+    Array.isArray(content.projects) &&
+    content.projects.every(isProject) &&
+    Array.isArray(content.testimonials) &&
+    content.testimonials.every(isTestimonial)
   );
 }
 
@@ -172,7 +251,7 @@ export function loadWebsiteDraft(
 ): WebsiteDraftState {
   try {
     const raw = window.localStorage.getItem(storageKey(ownerId));
-    if (!raw) return { config: fallback, versions: [], error: "" };
+    if (!raw) return { config: fallback, versions: [], editorContent: null, error: "" };
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) {
       throw new Error("The saved website draft has an invalid format.");
@@ -184,18 +263,23 @@ export function loadWebsiteDraft(
     if (!Array.isArray(saved.versions) || !saved.versions.every(isWebsiteVersion)) {
       throw new Error("The saved website history is incomplete or invalid.");
     }
+    if (saved.editorContent !== undefined && !isWebsiteEditorContent(saved.editorContent)) {
+      throw new Error("The saved website content is incomplete or invalid.");
+    }
     return {
       config: normalizeWebsiteConfig(saved.config),
       versions: saved.versions.map((version) => ({
         ...version,
         config: normalizeWebsiteConfig(version.config),
       })),
+      editorContent: isWebsiteEditorContent(saved.editorContent) ? saved.editorContent : null,
       error: "",
     };
   } catch (error) {
     return {
       config: fallback,
       versions: [],
+      editorContent: null,
       error: error instanceof Error ? error.message : "Could not read the saved website draft.",
     };
   }
@@ -205,10 +289,15 @@ export function saveWebsiteDraft(
   ownerId: string,
   config: WebsiteConfig,
   versions: WebsiteVersion[],
+  editorContent?: WebsiteEditorContent,
 ) {
   window.localStorage.setItem(
     storageKey(ownerId),
-    JSON.stringify({ config, versions: versions.slice(0, 20) }),
+    JSON.stringify({
+      config,
+      versions: versions.slice(0, 20),
+      ...(editorContent ? { editorContent } : {}),
+    }),
   );
 }
 
