@@ -15,10 +15,8 @@ import {
   LoaderCircle,
   Monitor,
   Palette,
-  Paperclip,
   Plus,
   Redo2,
-  Send,
   Save,
   Settings2,
   Smartphone,
@@ -34,12 +32,19 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type FormEvent,
   type ReactNode,
 } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
+import { AssistantPanel, type AssistantMessage, type GenerationProgress } from "./AssistantPanel";
+import {
+  applyGenerationToolEvent,
+  completeGenerationTools,
+  createGenerationTools,
+  failRunningGenerationTools,
+} from "../../lib/builder/generation-tools";
+import { BrandLogo } from "../site/brand-logo";
 import { Skeleton } from "../ui/skeleton";
 import {
   isBusinessApiProfile,
@@ -49,9 +54,20 @@ import {
 } from "../../lib/business-profile";
 import { getPublicProfileUrl } from "../../lib/public-profile";
 import type { Business, Offering, Project, Testimonial } from "../../types";
+import { loadAIWebsiteIntoEditor } from "../../lib/builder/ai-website";
+import {
+  createAIWebsiteSession,
+  createGenerationIdempotencyKey,
+  fetchAICreditWallet,
+  generateAIWebsite,
+  getAIWebsiteWebSocketUrl,
+  readAIWebsiteGenerationError,
+  readAIWebsiteGenerationEvents,
+  WEBSITE_GENERATION_CREDIT_COST,
+  type AICreditWallet,
+} from "../../lib/ai-website-builder-api";
 import {
   createWebsiteConfig,
-  generateWebsiteConfig,
   loadWebsiteDraft,
   saveWebsiteDraft,
   type WebsiteConfig,
@@ -94,21 +110,19 @@ import "../../styles/website-builder.css";
 
 type WebsiteTab = "sections" | "pages" | "design" | "history" | "settings";
 type PreviewDevice = "desktop" | "tablet" | "mobile";
-type AssistantMessage = { id: string; role: "assistant" | "user"; text: string };
-type DraftSnapshot = { business: Business; config: WebsiteConfig };
+type DraftSnapshot = {
+  business: Business;
+  config: WebsiteConfig;
+  offerings: Offering[];
+  projects: Project[];
+  testimonials: Testimonial[];
+};
 type CollectionResult = PromiseSettledResult<unknown>;
 
 const PANEL_TABS: Array<{ id: "sections" | "pages" | "design"; label: string; icon: typeof Layers }> = [
   { id: "sections", label: "Sections", icon: Layers },
   { id: "pages", label: "Pages", icon: FileText },
   { id: "design", label: "Design", icon: Palette },
-];
-
-const ASSISTANT_SUGGESTIONS = [
-  "Make the design more minimal",
-  "Rewrite the hero headline",
-  "Add a testimonials section",
-  "Use a warmer colour palette",
 ];
 
 const SECTION_LABELS: Record<WebsiteSectionId, string> = {
@@ -181,7 +195,7 @@ function WebsiteBuilderSkeleton() {
   return (
     <div className="website-builder website-builder-skeleton" role="status" aria-label="Loading website builder">
       <header className="website-builder-topbar website-builder-skeleton-topbar">
-        <Skeleton className="wb-skeleton-brand" />
+        <BrandLogo height={24} />
         <Skeleton className="wb-skeleton-device-group" />
         <div className="website-builder-topbar-actions">
           <Skeleton className="wb-skeleton-icon" />
@@ -230,106 +244,6 @@ function WebsiteBuilderSkeleton() {
         </aside>
       </div>
     </div>
-  );
-}
-
-function AssistantPanel({
-  messages,
-  onSend,
-  onGenerate,
-  onUndo,
-  canUndo,
-  busy,
-}: {
-  messages: AssistantMessage[];
-  onSend: (prompt: string) => void;
-  onGenerate: () => void;
-  onUndo: () => void;
-  canUndo: boolean;
-  busy: boolean;
-}) {
-  const [prompt, setPrompt] = useState("");
-  const lastAssistantMessageId = [...messages].reverse().find((message) => message.role === "assistant")?.id;
-
-  function sendPrompt() {
-    const value = prompt.trim();
-    if (!value || busy) return;
-    onSend(value);
-    setPrompt("");
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    sendPrompt();
-  }
-
-  return (
-    <aside className="website-builder-assistant" aria-label="Website AI assistant">
-      <header className="website-builder-assistant-header">
-        <span className="website-builder-assistant-icon"><Sparkles size={16} /></span>
-        <div><strong>Assistant</strong><small>Work with your business details</small></div>
-      </header>
-      <div className="website-builder-chat-messages" aria-live="polite" aria-relevant="additions">
-        {messages.map((message) => message.role === "user" ? (
-          <p key={message.id} className="website-builder-message is-user">{message.text}</p>
-        ) : (
-          <article key={message.id} className="website-builder-message-card">
-            <p>{message.text}</p>
-            {message.id === lastAssistantMessageId && (
-              <button type="button" onClick={onUndo} disabled={!canUndo} className="website-builder-undo-message">
-                Undo this change
-              </button>
-            )}
-          </article>
-        ))}
-        {busy && <p className="website-builder-message is-assistant">Updating your website…</p>}
-      </div>
-      <form onSubmit={submit} className="website-builder-chat-form">
-        <div className="website-builder-suggestions">
-          {ASSISTANT_SUGGESTIONS.map((suggestion) => (
-            <button key={suggestion} type="button" disabled={busy} onClick={() => onSend(suggestion)}>
-              {suggestion}
-            </button>
-          ))}
-        </div>
-        <div className="website-builder-chat-composer">
-          <textarea
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                sendPrompt();
-              }
-            }}
-            placeholder="Describe a change to your website…"
-            rows={2}
-            aria-label="Describe a website change"
-            disabled={busy}
-          />
-          <div className="website-builder-chat-composer-actions">
-            <button type="button" aria-label="Attachments are not available" title="Attachments are not available" disabled>
-              <Paperclip size={14} />
-            </button>
-            <button
-              type="submit"
-              disabled={busy || !prompt.trim()}
-              className="website-builder-send-button"
-              aria-label="Send message"
-            >
-              <Send size={14} />
-            </button>
-          </div>
-        </div>
-        <div className="website-builder-chat-footer">
-          <button type="button" className="website-builder-generate-button" disabled={busy} onClick={onGenerate}>
-            <Sparkles size={13} aria-hidden="true" />
-            <span>Generate from business data</span>
-          </button>
-          <small className="website-builder-assistant-disclaimer">Structured draft assistant · no external AI request</small>
-        </div>
-      </form>
-    </aside>
   );
 }
 
@@ -513,19 +427,49 @@ export function WebsiteBuilder() {
   const [contentError, setContentError] = useState("");
   const [contentReloadCount, setContentReloadCount] = useState(0);
   const [storageError, setStorageError] = useState("");
+  const [aiImportError, setAiImportError] = useState("");
   const [activeAction, setActiveAction] = useState<"save" | "publish" | null>(null);
   const [assistantBusy, setAssistantBusy] = useState(false);
+  const [creditWallet, setCreditWallet] = useState<AICreditWallet | null>(null);
+  const [creditWalletStatus, setCreditWalletStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [creditWalletError, setCreditWalletError] = useState("");
+  const [generationProgress, setGenerationProgress] = useState<GenerationProgress | null>(null);
   const [enquiryAbout, setEnquiryAbout] = useState("");
   const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([
     {
       id: "welcome",
       role: "assistant",
-      text: "I can update your structured website draft. Ask for a style, section, headline, or business detail change.",
+      text: "I can update your structured website draft. Ask for a style, section, headline, or business detail change. Paste an AI website JSON object to load a single-page draft.",
     },
   ]);
   const [undoStack, setUndoStack] = useState<DraftSnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<DraftSnapshot[]>([]);
   const previewRef = useRef<HTMLDivElement>(null);
+  const generationSocketRef = useRef<WebSocket | null>(null);
+  const generationCleanupRef = useRef<(() => void) | null>(null);
+  const generationInFlightRef = useRef(false);
+
+  const refreshCreditWallet = useCallback(async () => {
+    setCreditWalletStatus("loading");
+    setCreditWalletError("");
+    try {
+      const wallet = await fetchAICreditWallet();
+      setCreditWallet(wallet);
+      setCreditWalletStatus("ready");
+      return wallet;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to load AI credits.";
+      setCreditWalletError(message);
+      setCreditWalletStatus("error");
+      throw error;
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCreditWallet().catch(() => {});
+  }, [refreshCreditWallet]);
+
+  useEffect(() => () => generationCleanupRef.current?.(), []);
 
   useEffect(() => {
     const businessId = data.business.id;
@@ -628,10 +572,21 @@ export function WebsiteBuilder() {
       data.testimonials,
     );
     const loaded = loadWebsiteDraft(ownerId, fallback);
-    setBusinessDraft(data.business);
+    const savedContent = data.business.id !== undefined && loaded.editorContent?.business.id === data.business.id
+      ? loaded.editorContent
+      : null;
+    setBusinessDraft(savedContent?.business ?? data.business);
     setConfig(loaded.config);
     setVersions(loaded.versions);
     setStorageError(loaded.error);
+    if (savedContent) {
+      setData((current) => ({
+        ...current,
+        offerings: savedContent.offerings,
+        projects: savedContent.projects,
+        testimonials: savedContent.testimonials,
+      }));
+    }
     setInitialized(true);
   }, [
     businessStatus,
@@ -643,29 +598,58 @@ export function WebsiteBuilder() {
     data.testimonials,
     initialized,
     ownerId,
+    setData,
   ]);
 
   useEffect(() => {
     if (!initialized || storageError) return;
     try {
-      saveWebsiteDraft(ownerId, config, versions);
+      saveWebsiteDraft(ownerId, config, versions, {
+        business: businessDraft,
+        offerings: data.offerings,
+        projects: data.projects,
+        testimonials: data.testimonials,
+      });
     } catch (error) {
       setStorageError(error instanceof Error ? error.message : "Could not save your website draft locally.");
     }
-  }, [config, initialized, ownerId, storageError, versions]);
+  }, [businessDraft, config, data.offerings, data.projects, data.testimonials, initialized, ownerId, storageError, versions]);
 
   const applyDraft = useCallback((next: DraftSnapshot) => {
-    setUndoStack((current) => [...current.slice(-29), { business: businessDraft, config }]);
+    setUndoStack((current) => [...current.slice(-29), {
+      business: businessDraft,
+      config,
+      offerings: data.offerings,
+      projects: data.projects,
+      testimonials: data.testimonials,
+    }]);
     setRedoStack([]);
     setBusinessDraft(next.business);
     setConfig(next.config);
+    setData((current) =>
+      current.offerings === next.offerings &&
+      current.projects === next.projects &&
+      current.testimonials === next.testimonials
+        ? current
+        : {
+            ...current,
+            offerings: next.offerings,
+            projects: next.projects,
+            testimonials: next.testimonials,
+          },
+    );
     setStorageError("");
-  }, [businessDraft, config]);
+  }, [businessDraft, config, data.offerings, data.projects, data.testimonials, setData]);
 
-  const activeOfferings = data.offerings;
   const publicUrl = getPublicProfileUrl(businessDraft.slug);
   const hasBusiness = typeof businessDraft.id === "number";
-  const currentSnapshot = { business: businessDraft, config };
+  const currentSnapshot: DraftSnapshot = {
+    business: businessDraft,
+    config,
+    offerings: data.offerings,
+    projects: data.projects,
+    testimonials: data.testimonials,
+  };
 
   const reorderSection = (sourceId: WebsiteSectionId, targetId: WebsiteSectionId) => {
     const sourceIndex = config.sections.findIndex((section) => section.id === sourceId);
@@ -674,7 +658,7 @@ export function WebsiteBuilder() {
     const sections = [...config.sections];
     const [moved] = sections.splice(sourceIndex, 1);
     sections.splice(targetIndex, 0, moved);
-    applyDraft({ business: businessDraft, config: { ...config, sections } });
+    applyDraft({ ...currentSnapshot, config: { ...config, sections } });
   };
 
   const addNextSection = () => {
@@ -691,10 +675,11 @@ export function WebsiteBuilder() {
   };
 
   const updateBusiness = (
-    key: "name" | "bio" | "category" | "location" | "email" | "phone" | "coverImage" | "logoUrl",
+    key: "name" | "tagline" | "bio" | "category" | "location" | "email" | "phone" | "coverImage" | "logoUrl",
     value: string,
   ) => {
     applyDraft({
+      ...currentSnapshot,
       business: { ...businessDraft, [key]: value },
       config: key === "name"
         ? { ...config, seoTitle: config.seoTitle === businessDraft.name ? value : config.seoTitle }
@@ -705,7 +690,7 @@ export function WebsiteBuilder() {
   };
 
   const updateConfig = (patch: Partial<WebsiteConfig>) => {
-    applyDraft({ business: businessDraft, config: { ...config, ...patch } });
+    applyDraft({ ...currentSnapshot, config: { ...config, ...patch } });
   };
 
   const updateSection = (id: WebsiteSectionId, enabled: boolean) => {
@@ -723,6 +708,18 @@ export function WebsiteBuilder() {
     setRedoStack((current) => [...current, currentSnapshot]);
     setBusinessDraft(previous.business);
     setConfig(previous.config);
+    setData((current) =>
+      current.offerings === previous.offerings &&
+      current.projects === previous.projects &&
+      current.testimonials === previous.testimonials
+        ? current
+        : {
+            ...current,
+            offerings: previous.offerings,
+            projects: previous.projects,
+            testimonials: previous.testimonials,
+          },
+    );
   };
 
   const redo = () => {
@@ -732,6 +729,18 @@ export function WebsiteBuilder() {
     setUndoStack((current) => [...current, currentSnapshot]);
     setBusinessDraft(next.business);
     setConfig(next.config);
+    setData((current) =>
+      current.offerings === next.offerings &&
+      current.projects === next.projects &&
+      current.testimonials === next.testimonials
+        ? current
+        : {
+            ...current,
+            offerings: next.offerings,
+            projects: next.projects,
+            testimonials: next.testimonials,
+          },
+    );
   };
 
   const saveOrPublish = async (publish: boolean) => {
@@ -809,12 +818,54 @@ export function WebsiteBuilder() {
   };
 
   const restoreVersion = (version: WebsiteVersion) => {
-    applyDraft({ business: version.business, config: version.config });
+    applyDraft({ ...currentSnapshot, business: version.business, config: version.config });
     notify("Version restored to the editor. Save to publish these changes.", "success");
   };
 
+  const loadGeneratedWebsite = (aiWebsiteJson: unknown, prompt: string) => {
+    const errors: string[] = [];
+    const warnings: string[] = [];
+    let loadedName = businessDraft.name;
+    let sectionCount = 0;
+    const loaded = loadAIWebsiteIntoEditor(aiWebsiteJson, {
+      current: { ...currentSnapshot, projects: data.projects },
+      apply: (draft) => {
+        loadedName = draft.business.name;
+        sectionCount = draft.config.sections.filter((section) => section.enabled).length;
+        applyDraft(draft);
+        setPreviewClosed(false);
+        setPreviewMinimized(false);
+        setSelectedSection(draft.config.sections.find((section) => section.enabled)?.id ?? "hero");
+        setAiImportError("");
+      },
+      onError: (nextErrors) => {
+        errors.push(...nextErrors);
+        setAiImportError(nextErrors.join(" "));
+      },
+      onWarnings: (nextWarnings) => warnings.push(...nextWarnings),
+    });
+    const result = loaded
+      ? `Loaded ${loadedName || "the website"} as a draft with ${sectionCount} ${sectionCount === 1 ? "section" : "sections"}. Review it in the preview, then save. It was not published.${warnings.length ? ` ${warnings.join(" ")}` : ""}`
+      : errors.join(" ");
+    setAssistantMessages((current) => [
+      ...current,
+      { id: `u-${Date.now()}`, role: "user", text: prompt },
+      { id: `a-${Date.now()}`, role: "assistant", text: result },
+    ]);
+    notify(
+      loaded ? "Website draft loaded. It has not been published." : errors[0] ?? "The website JSON could not be loaded.",
+      loaded ? "success" : "error",
+    );
+  };
+
   const handleAssistant = (prompt: string) => {
-    setAssistantBusy(true);
+    const trimmedPrompt = prompt.trim();
+    const fenced = trimmedPrompt.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+    const jsonCandidate = (fenced?.[1] ?? trimmedPrompt).trim();
+    if (jsonCandidate.startsWith("{")) {
+      loadGeneratedWebsite(jsonCandidate, prompt);
+      return;
+    }
     const lower = prompt.toLowerCase();
     let nextBusiness = businessDraft;
     let nextConfig = config;
@@ -890,43 +941,245 @@ export function WebsiteBuilder() {
       result = `Added the ${SECTION_LABELS[section[1]]} section.`;
     }
     if (/\b(generate|create|build)\b/.test(lower) && !result) {
-      nextConfig = generateWebsiteConfig(
-        businessDraft,
-        activeOfferings,
-        data.projects,
-        data.testimonials,
-      );
-      result = `Generated a ${businessDraft.category || "small business"} website using your profile, ${activeOfferings.length} products/services, ${data.projects.length} portfolio items, and ${data.testimonials.length} testimonials.`;
+      void generateFromBusiness(prompt);
+      return;
     }
     if (!result) {
       result = "I couldn't map that request to a website setting. Try asking for a headline, color, font, visual style, or section change.";
     } else {
-      applyDraft({ business: nextBusiness, config: nextConfig });
+      applyDraft({ ...currentSnapshot, business: nextBusiness, config: nextConfig });
     }
     setAssistantMessages((current) => [
       ...current,
       { id: `u-${Date.now()}`, role: "user", text: prompt },
       { id: `a-${Date.now()}`, role: "assistant", text: result },
     ]);
-    setAssistantBusy(false);
   };
 
-  const generateFromBusiness = () => {
-    const generated = generateWebsiteConfig(
-      businessDraft,
-      data.offerings,
-      data.projects,
-      data.testimonials,
-    );
-    applyDraft({ business: businessDraft, config: generated });
-    setAssistantMessages((current) => [
-      ...current,
-      {
-        id: `a-${Date.now()}`,
-        role: "assistant",
-        text: `Generated a ${businessDraft.category || "small business"} website using your profile, ${data.offerings.length} products/services, ${data.projects.length} portfolio items, and ${data.testimonials.length} testimonials.`,
-      },
-    ]);
+  const generateFromBusiness = async (generationPrompt = "Generate a website from my business data") => {
+    if (assistantBusy || generationInFlightRef.current) return;
+    if (typeof businessDraft.id !== "number" || !Number.isSafeInteger(businessDraft.id) || businessDraft.id < 1) {
+      notify("Create a business profile before generating a website.", "error");
+      return;
+    }
+    if (creditWalletStatus !== "ready" || !creditWallet) {
+      notify("Your AI credit balance is unavailable. Retry loading it before generating.", "error");
+      return;
+    }
+    if (creditWallet.total_available_credits < WEBSITE_GENERATION_CREDIT_COST) {
+      notify(
+        `Not enough AI credits. This generation requires ${WEBSITE_GENERATION_CREDIT_COST}; ${creditWallet.total_available_credits} are available.`,
+        "error",
+      );
+      return;
+    }
+
+    setAssistantBusy(true);
+    generationInFlightRef.current = true;
+    setGenerationProgress({
+      status: "connecting",
+      connection: "connecting",
+      currentStep: "Connecting to generation progress…",
+      activity: [],
+      tools: createGenerationTools(),
+    });
+
+    let sessionId: number | null = null;
+    let socket: WebSocket | null = null;
+    let pollTimer: number | null = null;
+    let pollInFlight = false;
+    let pollErrorShown = false;
+    let finished = false;
+    let lastEventId = 0;
+    let failureNotice: { message: string; type: "error" | "info" } | null = null;
+    const cleanup: () => void = () => {
+      finished = true;
+      if (pollTimer !== null) window.clearInterval(pollTimer);
+      socket?.close();
+      if (generationSocketRef.current === socket) generationSocketRef.current = null;
+      if (generationCleanupRef.current === cleanup) generationCleanupRef.current = null;
+    };
+    generationCleanupRef.current = cleanup;
+
+    const processEvent = (eventType: string, eventId: number | null, payload: Record<string, unknown> | null) => {
+      if (eventId !== null) {
+        if (eventId <= lastEventId) return;
+        lastEventId = eventId;
+      }
+      const eventMessage = typeof payload?.message === "string"
+        ? payload.message
+        : eventType === "step_completed" && typeof payload?.step === "string"
+          ? `${payload.step} completed`
+          : eventType.replace(/_/g, " ");
+      setGenerationProgress((current) => {
+        if (!current) return current;
+        const status = eventType === "generation_completed"
+          ? "completed"
+          : eventType === "generation_failed"
+            ? "failed"
+            : "running";
+        return {
+          ...current,
+          status,
+          currentStep: typeof payload?.step === "string" ? payload.step : current.currentStep,
+          activity: [...current.activity, eventMessage].slice(-5),
+          tools: applyGenerationToolEvent(current.tools, eventType, payload),
+        };
+      });
+    };
+
+    const startEventPolling = () => {
+      if (pollTimer !== null || sessionId === null || finished) return;
+      const pollEvents = async () => {
+        if (pollInFlight || sessionId === null || finished) return;
+        pollInFlight = true;
+        try {
+          const response = await api.get(
+            `/ai/website-builder/sessions/${sessionId}/events?after_event_id=${lastEventId}&limit=100`,
+          );
+          for (const event of readAIWebsiteGenerationEvents(response)) {
+            processEvent(event.event_type, event.id, event.payload);
+          }
+        } catch (error) {
+          if (!pollErrorShown) {
+            pollErrorShown = true;
+            const message = error instanceof Error ? error.message : "Could not recover generation progress.";
+            setGenerationProgress((current) => current
+              ? { ...current, activity: [...current.activity, `Live progress recovery failed: ${message}`].slice(-5) }
+              : current);
+          }
+        } finally {
+          pollInFlight = false;
+        }
+      };
+      void pollEvents();
+      pollTimer = window.setInterval(() => void pollEvents(), 1500);
+    };
+
+    try {
+      if (!api.getAccessToken()) await api.refreshAccessToken();
+      const session = await createAIWebsiteSession(businessDraft.id);
+      sessionId = session.id;
+      if (finished) return;
+      const token = api.getAccessToken() ?? await api.refreshAccessToken();
+      const idempotencyKey = createGenerationIdempotencyKey();
+
+      try {
+        socket = new WebSocket(getAIWebsiteWebSocketUrl(session.id));
+      } catch {
+        setGenerationProgress((current) => current
+          ? { ...current, connection: "disconnected", currentStep: "Generation will continue without live updates." }
+          : current);
+        startEventPolling();
+      }
+      if (socket) {
+        generationSocketRef.current = socket;
+        const connection = new Promise<void>((resolve, reject) => {
+          let settled = false;
+          const timeout = window.setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            socket?.close();
+            reject(new Error("Timed out connecting to live generation progress."));
+          }, 6000);
+          const settle = (error?: Error) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timeout);
+            if (error) reject(error);
+            else resolve();
+          };
+          socket?.addEventListener("open", () => {
+            socket?.send(JSON.stringify({ type: "auth", token }));
+          }, { once: true });
+          socket?.addEventListener("message", (messageEvent) => {
+            let message: unknown;
+            try {
+              message = JSON.parse(String(messageEvent.data));
+            } catch {
+              return;
+            }
+            if (typeof message !== "object" || message === null || Array.isArray(message)) return;
+            const data = message as Record<string, unknown>;
+            if (data.type === "connected") {
+              setGenerationProgress((current) => current ? { ...current, connection: "connected" } : current);
+              settle();
+              return;
+            }
+            if (typeof data.type === "string") {
+              processEvent(
+                data.type,
+                typeof data.event_id === "number" ? data.event_id : null,
+                typeof data.data === "object" && data.data !== null && !Array.isArray(data.data)
+                  ? data.data as Record<string, unknown>
+                  : null,
+              );
+            }
+          });
+          socket?.addEventListener("close", () => {
+            setGenerationProgress((current) => current ? { ...current, connection: "disconnected" } : current);
+            if (!settled) settle(new Error("The live progress connection closed before authentication."));
+            if (!finished) startEventPolling();
+          });
+          socket?.addEventListener("error", () => {
+            setGenerationProgress((current) => current ? { ...current, connection: "disconnected" } : current);
+            if (!settled) {
+              settle(new Error("Could not connect to live generation progress."));
+              socket?.close();
+            }
+          });
+        });
+
+        try {
+          await connection;
+        } catch {
+          setGenerationProgress((current) => current
+            ? { ...current, connection: "disconnected", currentStep: "Generation will continue without live updates." }
+            : current);
+          startEventPolling();
+        }
+      }
+
+      if (finished) return;
+      setGenerationProgress((current) => current
+        ? {
+            ...current,
+            status: "running",
+            currentStep: "Generating your website…",
+            tools: current.tools.some((tool) => tool.status === "running" || tool.status === "completed")
+              ? current.tools
+              : applyGenerationToolEvent(current.tools, "generation_started", { step: "business_analysis" }),
+          }
+        : current);
+      const result = await generateAIWebsite(session, idempotencyKey);
+      setGenerationProgress((current) => current ? { ...current, status: "completed", currentStep: "Website generation complete.", tools: completeGenerationTools(current.tools) } : current);
+      loadGeneratedWebsite(result.generated_content, generationPrompt);
+    } catch (error) {
+      const failure = readAIWebsiteGenerationError(error);
+      setGenerationProgress((current) => current
+        ? { ...current, status: "failed", currentStep: failure.message, activity: [...current.activity, failure.message].slice(-5), tools: failRunningGenerationTools(current.tools) }
+        : current);
+      failureNotice = {
+        message: failure.creditsRefunded
+          ? `${failure.message} The 10-credit generation charge was refunded.`
+          : failure.message,
+        type: failure.creditsRefunded ? "info" : "error",
+      };
+    } finally {
+      cleanup();
+      generationInFlightRef.current = false;
+      setAssistantBusy(false);
+      try {
+        await refreshCreditWallet();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to refresh the AI credit balance.";
+        failureNotice = {
+          message: failureNotice ? `${failureNotice.message} Wallet refresh failed: ${message}` : `Website generation finished, but the AI credit balance could not be refreshed: ${message}`,
+          type: "error",
+        };
+      }
+    }
+    if (failureNotice) notify(failureNotice.message, failureNotice.type);
   };
 
   const currentProfileBusiness = useMemo(
@@ -942,8 +1195,8 @@ export function WebsiteBuilder() {
     <div className="website-builder">
       <header className="website-builder-topbar">
         <div className="website-builder-topbar-brand">
-          <Link to="/app" className="website-builder-back" aria-label="Back to dashboard" title="Back to dashboard">
-            <ArrowLeft size={16} />
+          <Link to="/app" className="website-builder-back website-builder-brand-link" aria-label="Back to Prooflynk dashboard" title="Back to dashboard">
+            <BrandLogo height={22} />
           </Link>
           <span className="website-builder-topbar-divider" />
           <span className="website-builder-site-name">{businessDraft.name || "Your business website"}</span>
@@ -994,7 +1247,7 @@ export function WebsiteBuilder() {
         </div>
       </header>
 
-      {(contentError || storageError || businessStatus === "error" || !hasBusiness) && (
+      {(contentError || storageError || aiImportError || businessStatus === "error" || !hasBusiness) && (
         <div className="website-builder-alerts">
         {!hasBusiness && (
           <div className="website-builder-alert" role="status">
@@ -1009,6 +1262,7 @@ export function WebsiteBuilder() {
           </div>
         )}
         {storageError && <div className="website-builder-alert is-warning" role="alert">Draft storage: {storageError}</div>}
+        {aiImportError && <div className="website-builder-alert is-warning" role="alert">{aiImportError}</div>}
         {businessStatus === "error" && (
           <div className="website-builder-alert is-warning" role="alert">
             Your business profile could not be loaded. <Link to="/app/business">Open business profile settings</Link>
@@ -1167,7 +1421,7 @@ export function WebsiteBuilder() {
                   />
                 </label>
                 <label className="website-builder-field">
-                  <span>Business name / hero headline</span>
+                  <span>Business name</span>
                   <input value={businessDraft.name} onChange={(event) => updateBusiness("name", event.target.value)} />
                 </label>
                 <label className="website-builder-field">
@@ -1186,6 +1440,14 @@ export function WebsiteBuilder() {
                 </label>
                 {selectedSection === "hero" && (
                   <div className="website-builder-image-controls">
+                    <label className="website-builder-field">
+                      <span>Hero headline</span>
+                      <input
+                        value={businessDraft.tagline}
+                        onChange={(event) => updateBusiness("tagline", event.target.value)}
+                        placeholder={businessDraft.name || "Headline shown in the hero"}
+                      />
+                    </label>
                     <label className="website-builder-field"><span>Cover image URL</span><input value={businessDraft.coverImage} onChange={(event) => updateBusiness("coverImage", event.target.value)} placeholder="https://…" /></label>
                     <label className="website-builder-upload">
                       <Upload size={14} /> Upload cover image
@@ -1379,10 +1641,21 @@ export function WebsiteBuilder() {
         <AssistantPanel
           messages={assistantMessages}
           onSend={handleAssistant}
-          onGenerate={generateFromBusiness}
+          onGenerate={() => void generateFromBusiness()}
           onUndo={undo}
           canUndo={undoStack.length > 0}
           busy={assistantBusy}
+          canGenerate={
+            hasBusiness &&
+            creditWalletStatus === "ready" &&
+            creditWallet !== null &&
+            creditWallet.total_available_credits >= WEBSITE_GENERATION_CREDIT_COST
+          }
+          wallet={creditWallet}
+          walletStatus={creditWalletStatus}
+          walletError={creditWalletError}
+          generation={generationProgress}
+          onRetryWallet={() => void refreshCreditWallet().catch(() => {})}
         />
       </div>
     </div>

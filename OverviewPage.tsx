@@ -145,7 +145,7 @@ function Checklist() {
 
 function YourPage() {
   const [copied, setCopied] = useState(false);
-  const url = "zepto-corporation.proofly.app";
+  const url = "zepto-corporation.prooflynk.app";
   return (
     <Card>
       <CardHead title="Your page" sub="One link. All the good stuff."

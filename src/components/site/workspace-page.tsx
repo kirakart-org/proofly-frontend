@@ -1,17 +1,21 @@
 import {
   ArrowRight,
   ArrowUpRight,
+  Bell,
   Bug,
   Check,
   ChevronDown,
   Copy,
+  CreditCard,
   Eye,
   FileImage,
   Flag,
   FolderOpen,
+  KeyRound,
   Lightbulb,
   Mail,
   MessageCircle,
+  Monitor,
   MoreHorizontal,
   PackageOpen,
   Pencil,
@@ -41,7 +45,9 @@ import {
   SUPPORTED_CURRENCIES,
 } from "../../lib/currency";
 import { getSubscriptionPresentation } from "../../lib/subscription";
+import { fetchAICreditWallet, type AICreditWallet } from "../../lib/ai-website-builder-api";
 import { ProfilePage, SessionsPage } from "./account-pages";
+import "../../styles/account-pages.css";
 import { SetupFeedbackPrompt, useFeedback } from "./feedback-provider";
 import { OverviewReferralCard, ReferralsPage } from "./referrals-page";
 import { MyBusinessesPage } from "./my-businesses-page";
@@ -693,12 +699,36 @@ function OverviewPage() {
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [dashboardStatus, setDashboardStatus] = useState<"loading" | "ready" | "error" | "empty">("loading");
   const [dashboardError, setDashboardError] = useState("");
+  const [creditWallet, setCreditWallet] = useState<AICreditWallet | null>(null);
+  const [creditWalletStatus, setCreditWalletStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [creditWalletError, setCreditWalletError] = useState("");
+  const [creditWalletRetryCount, setCreditWalletRetryCount] = useState(0);
   const [serviceCount, setServiceCount] = useState(0);
   const [recentEnquiries, setRecentEnquiries] = useState<DashboardEnquiry[]>([]);
   const [retryCount, setRetryCount] = useState(0);
   const [copiedPageLink, setCopiedPageLink] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const shareMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    setCreditWalletStatus("loading");
+    setCreditWalletError("");
+    fetchAICreditWallet()
+      .then((wallet) => {
+        if (!active) return;
+        setCreditWallet(wallet);
+        setCreditWalletStatus("ready");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setCreditWalletError(error instanceof Error ? error.message : "Unable to load AI credits.");
+        setCreditWalletStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [creditWalletRetryCount]);
 
   useEffect(() => {
     let active = true;
@@ -1178,6 +1208,52 @@ function OverviewPage() {
               ) : null}
             </CardHeader>
             <CardContent>
+              {creditWalletStatus === "loading" && (
+                <p className="overview-credits-account-note" role="status">Loading your AI credit balance…</p>
+              )}
+              {creditWalletStatus === "error" && (
+                <div className="overview-credits-error" role="alert">
+                  <p>{creditWalletError}</p>
+                  <button
+                    type="button"
+                    className="overview-credits-manage"
+                    onClick={() => setCreditWalletRetryCount((count) => count + 1)}
+                  >
+                    Retry wallet
+                  </button>
+                </div>
+              )}
+              {creditWallet && (
+                <>
+                  <div className="overview-credits-hero">
+                    <div>
+                      <strong>{creditWallet.total_available_credits}</strong>
+                      <span>Total available credits</span>
+                    </div>
+                    <p>10 credits per generation</p>
+                  </div>
+                  <div className="overview-credits-breakdown">
+                    <div className={`overview-credits-row${creditWallet.monthly_credits_balance > 0 ? " is-active" : ""}`}>
+                      <span>Monthly credits</span>
+                      <div className="overview-credits-bar-wrap" aria-hidden="true">
+                        <span style={{ width: `${creditWallet.monthly_credit_allowance
+                          ? Math.min(100, creditWallet.monthly_credits_balance / creditWallet.monthly_credit_allowance * 100)
+                          : 0}%` }} />
+                      </div>
+                      <strong>{creditWallet.monthly_credits_balance} / {creditWallet.monthly_credit_allowance}</strong>
+                    </div>
+                    <div className={`overview-credits-row${creditWallet.purchased_credits_balance > 0 ? " is-active" : ""}`}>
+                      <span>Purchased credits</span>
+                      <div className="overview-credits-bar-wrap" aria-hidden="true">
+                        <span style={{ width: `${creditWallet.total_available_credits
+                          ? creditWallet.purchased_credits_balance / creditWallet.total_available_credits * 100
+                          : 0}%` }} />
+                      </div>
+                      <strong>{creditWallet.purchased_credits_balance}</strong>
+                    </div>
+                  </div>
+                </>
+              )}
               <p className="overview-credits-account-note">
                 Your plan stays on the account. Page stats above are for {businessName}.
               </p>
@@ -2653,27 +2729,52 @@ function EnquiriesPage() {
 function HelpPage() {
   const { open } = useFeedback();
   return (
-    <div className="page-stack">
+    <div className="page-stack account-surface help-page">
       <PageHeading
         eyebrow="SUPPORT"
         title="Help & support"
         description="Tell us what broke, or what you’d like to see next."
       />
-      <Card className="settings-card">
-        <CardHeader>
-          <CardTitle>Send feedback</CardTitle>
-          <p>A bug report and a feature idea both land with the team.</p>
-        </CardHeader>
-        <CardContent className="help-support-actions">
-          <Button type="button" variant="accent" onClick={() => open({ category: "bug_report", source: "help" })}>
-            <Bug size={16} /> Report a bug
-          </Button>
-          <Button type="button" variant="outline" onClick={() => open({ category: "feature_request", source: "help" })}>
-            <Lightbulb size={16} /> Request a feature
-          </Button>
-          <a className="help-support-mail" href="mailto:hello@proofly.page">Email hello@proofly.page</a>
-        </CardContent>
-      </Card>
+      <div className="help-support-intro">
+        <h2>Send feedback</h2>
+        <p>A bug report and a feature idea both land with the team.</p>
+      </div>
+      <div className="help-support-grid">
+        <Card className="settings-card help-support-card">
+          <CardHeader>
+            <span className="account-icon"><Bug size={18} /></span>
+            <CardTitle>Report a bug</CardTitle>
+            <p>Tell us what broke so the team can look into it.</p>
+          </CardHeader>
+          <CardContent>
+            <Button type="button" variant="accent" onClick={() => open({ category: "bug_report", source: "help" })}>
+              <Bug size={16} /> Report a bug
+            </Button>
+          </CardContent>
+        </Card>
+        <Card className="settings-card help-support-card">
+          <CardHeader>
+            <span className="account-icon"><Lightbulb size={18} /></span>
+            <CardTitle>Request a feature</CardTitle>
+            <p>Share what you’d like to see next in Prooflynk.</p>
+          </CardHeader>
+          <CardContent>
+            <Button type="button" variant="outline" onClick={() => open({ category: "feature_request", source: "help" })}>
+              <Lightbulb size={16} /> Request a feature
+            </Button>
+          </CardContent>
+        </Card>
+        <Card className="settings-card help-support-card">
+          <CardHeader>
+            <span className="account-icon"><Mail size={18} /></span>
+            <CardTitle>Email the team</CardTitle>
+            <p>Reach Prooflynk directly if you’d rather write in.</p>
+          </CardHeader>
+          <CardContent>
+            <a className="help-support-mail" href="mailto:hello@prooflynk.app">Email hello@prooflynk.app</a>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -2681,33 +2782,144 @@ function HelpPage() {
 function BillingPage() {
   const { subscriptionInfo, subscriptionStatus, openUpgradeModal } = useProofly();
   const presentation = subscriptionInfo ? getSubscriptionPresentation(subscriptionInfo) : null;
+  const [creditWallet, setCreditWallet] = useState<AICreditWallet | null>(null);
+  const [creditWalletStatus, setCreditWalletStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [creditWalletError, setCreditWalletError] = useState("");
+  const [creditWalletRetryCount, setCreditWalletRetryCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setCreditWalletStatus("loading");
+    setCreditWalletError("");
+    fetchAICreditWallet()
+      .then((wallet) => {
+        if (!active) return;
+        setCreditWallet(wallet);
+        setCreditWalletStatus("ready");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setCreditWalletError(error instanceof Error ? error.message : "Unable to load AI credits.");
+        setCreditWalletStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [creditWalletRetryCount]);
+
+  const planLabel =
+    subscriptionStatus === "loading"
+      ? "Checking plan…"
+      : presentation?.label ?? "Plan unavailable";
 
   return (
-    <div className="page-stack">
+    <div className="page-stack account-surface billing-page">
       <PageHeading
         eyebrow="ACCOUNT"
         title="Billing & Usage"
         description="Review your plan and how you are using Prooflynk."
       />
-      <Card className="settings-card">
-        <CardHeader>
-          <CardTitle>Current plan</CardTitle>
-          <p>Manage your subscription and upgrade when you need more room to grow.</p>
-        </CardHeader>
-        <CardContent>
-          <div className="setting-row">
+      <Card className="settings-card billing-plan-card">
+        <div className="billing-plan-hero">
+          <div className="billing-plan-copy">
+            <span className="account-icon"><CreditCard size={18} /></span>
             <div>
-              <strong>
-                {subscriptionStatus === "loading"
-                  ? "Checking plan…"
-                  : presentation?.label ?? "Plan unavailable"}
-              </strong>
+              <p className="account-kicker">Current plan</p>
+              <h2>{planLabel}</h2>
+              <p>Manage your subscription and upgrade when you need more room to grow.</p>
               <small>This is the plan currently linked to your account.</small>
             </div>
-            <Button type="button" variant="accent" onClick={() => openUpgradeModal()}>
-              Manage plan
-            </Button>
           </div>
+          <Button type="button" variant="accent" onClick={() => openUpgradeModal()}>
+            Manage plan
+          </Button>
+        </div>
+        {subscriptionInfo ? (
+          <dl className="billing-plan-meta">
+            <div>
+              <dt>Status</dt>
+              <dd>{subscriptionInfo.status.replace(/[_-]+/g, " ")}</dd>
+            </div>
+            <div>
+              <dt>Access</dt>
+              <dd>{subscriptionInfo.hasAccess ? "Available" : "Not confirmed"}</dd>
+            </div>
+            {subscriptionInfo.planCode ? (
+              <div>
+                <dt>Plan code</dt>
+                <dd>{subscriptionInfo.planCode}</dd>
+              </div>
+            ) : null}
+            {subscriptionInfo.daysRemaining !== null ? (
+              <div>
+                <dt>Days remaining</dt>
+                <dd>{subscriptionInfo.daysRemaining}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+      </Card>
+
+      <Card className="settings-card billing-usage-card">
+        <CardHeader className="billing-usage-head">
+          <div>
+            <CardTitle>AI credits</CardTitle>
+            <p>Shared across all your businesses.</p>
+          </div>
+          {subscriptionStatus === "ready" && presentation ? (
+            <span className="account-plan-badge">{presentation.label}</span>
+          ) : null}
+        </CardHeader>
+        <CardContent>
+          {creditWalletStatus === "loading" && (
+            <p className="overview-credits-account-note" role="status">Loading your AI credit balance…</p>
+          )}
+          {creditWalletStatus === "error" && (
+            <div className="overview-credits-error" role="alert">
+              <p>{creditWalletError}</p>
+              <button
+                type="button"
+                className="overview-credits-manage"
+                onClick={() => setCreditWalletRetryCount((count) => count + 1)}
+              >
+                Retry wallet
+              </button>
+            </div>
+          )}
+          {creditWallet && (
+            <>
+              <div className="overview-credits-hero">
+                <div>
+                  <strong>{creditWallet.total_available_credits}</strong>
+                  <span>Total available credits</span>
+                </div>
+                <p>10 credits per generation</p>
+              </div>
+              <div className="overview-credits-breakdown">
+                <div className={`overview-credits-row${creditWallet.monthly_credits_balance > 0 ? " is-active" : ""}`}>
+                  <span>Monthly credits</span>
+                  <div className="overview-credits-bar-wrap" aria-hidden="true">
+                    <span style={{ width: `${creditWallet.monthly_credit_allowance
+                      ? Math.min(100, creditWallet.monthly_credits_balance / creditWallet.monthly_credit_allowance * 100)
+                      : 0}%` }} />
+                  </div>
+                  <strong>{creditWallet.monthly_credits_balance} / {creditWallet.monthly_credit_allowance}</strong>
+                </div>
+                <div className={`overview-credits-row${creditWallet.purchased_credits_balance > 0 ? " is-active" : ""}`}>
+                  <span>Purchased credits</span>
+                  <div className="overview-credits-bar-wrap" aria-hidden="true">
+                    <span style={{ width: `${creditWallet.total_available_credits
+                      ? creditWallet.purchased_credits_balance / creditWallet.total_available_credits * 100
+                      : 0}%` }} />
+                  </div>
+                  <strong>{creditWallet.purchased_credits_balance}</strong>
+                </div>
+              </div>
+            </>
+          )}
+          <p className="overview-credits-account-note">
+            Your plan stays on the account.
+          </p>
         </CardContent>
       </Card>
     </div>
@@ -2721,16 +2933,41 @@ function SettingsPage() {
     notify("Your preference has been saved.");
   };
   return (
-    <div className="page-stack">
-      <PageHeading eyebrow="PREFERENCES" title="Settings" description="A few small choices for how your Proofly works." />
+    <div className="page-stack account-surface settings-page">
+      <PageHeading eyebrow="PREFERENCES" title="Settings" description="A few small choices for how your Prooflynk works." />
       <Card className="settings-card">
-        <CardHeader><CardTitle>Your account</CardTitle><p>This is the email associated with your Proofly account.</p></CardHeader>
+        <CardHeader>
+          <span className="account-icon"><Users size={18} /></span>
+          <CardTitle>Your account</CardTitle>
+          <p>This is the email associated with your Prooflynk account.</p>
+        </CardHeader>
         <CardContent>
-          <div className="setting-row"><div className="setting-avatar">{userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A"}</div><div><strong>{userEmail}</strong><small>Account email</small></div></div>
-          <div className="account-page-links">
-            <Link to="/app/profile">Profile and password</Link>
-            <Link to="/app/sessions">Active sessions</Link>
+          <div className="setting-row account-identity-row">
+            <div className="setting-avatar">{userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A"}</div>
+            <div><strong>{userEmail}</strong><small>Account email</small></div>
           </div>
+          <div className="account-page-links settings-account-links">
+            <Link to="/app/profile">
+              <KeyRound size={15} />
+              Profile and password
+              <ArrowRight size={15} />
+            </Link>
+            <Link to="/app/sessions">
+              <ShieldCheck size={15} />
+              Active sessions
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="settings-card">
+        <CardHeader>
+          <span className="account-icon"><Monitor size={18} /></span>
+          <CardTitle>Appearance</CardTitle>
+          <p>Switch between light and dark dashboard themes.</p>
+        </CardHeader>
+        <CardContent>
           <div className="setting-row theme-setting-row">
             <div>
               <strong>Appearance</strong>
@@ -2738,6 +2975,16 @@ function SettingsPage() {
             </div>
             <ThemeToggle className="theme-toggle-labeled" showLabel />
           </div>
+        </CardContent>
+      </Card>
+
+      <Card className="settings-card">
+        <CardHeader>
+          <span className="account-icon"><Bell size={18} /></span>
+          <CardTitle>Notifications and visibility</CardTitle>
+          <p>Choose what Prooflynk can send and show publicly.</p>
+        </CardHeader>
+        <CardContent>
           <SettingToggle title="Enquiry email alerts" description="Get a note when a new client reaches out." checked={data.settings.emailAlerts} onChange={(value) => updateSetting("emailAlerts", value)} />
           <SettingToggle title="Search engine visibility" description="Allow search engines to index your public page." checked={data.settings.searchIndexing} onChange={(value) => updateSetting("searchIndexing", value)} />
         </CardContent>

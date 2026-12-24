@@ -47,9 +47,8 @@
     linear-gradient(145deg, #21173e, #39265d);
 }
 .auth-showcase-brand {
-  font-size: 28px;
-  font-weight: 650;
-  letter-spacing: -1px;
+  display: inline-flex;
+  align-items: center;
   margin-bottom: 24px;
 }
 .auth-showcase h2 {

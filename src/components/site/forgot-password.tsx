@@ -174,7 +174,7 @@ export function ResetPasswordPage() {
       <p className="auth-eyebrow">ACCOUNT RECOVERY</p>
       <h1 id="auth-title" tabIndex={-1}>Set a new password</h1>
       <p className="auth-description">
-        Choose a new password for your Proofly account.
+        Choose a new password for your Prooflynk account.
       </p>
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <div className="auth-field">

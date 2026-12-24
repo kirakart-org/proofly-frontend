@@ -211,7 +211,7 @@ function Detail({ saved, onSave, onToggleStatus }: {
             <StatusPill status={saved.status} />
           </div>
           <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-            <Globe className="h-3.5 w-3.5" /> proofly.app/{saved.slug}
+            <Globe className="h-3.5 w-3.5" /> prooflynk.app/{saved.slug}
             <span className="text-border">•</span> Created {saved.created}
           </p>
         </div>

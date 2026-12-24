@@ -1,4 +1,4 @@
-# Proofly frontend
+# Prooflynk frontend
 
 This folder contains a Vite + React + TypeScript frontend with shadcn-style UI
 primitives. It opens on the public landing page; use **Create your page** to
@@ -35,9 +35,9 @@ draft settings until backend support is added.
 
 Website layout, visual preferences, SEO preview values, domain preferences,
 and version history are stored in browser `localStorage`, namespaced by the
-signed-in Proofly account. The assistant applies supported instructions to the
+signed-in Prooflynk account. The assistant applies supported instructions to the
 structured website/profile draft locally; it does not make an AI request.
-Publishing uses Proofly's existing public business-page URL. Custom-domain
+Publishing uses Prooflynk's existing public business-page URL. Custom-domain
 connection and custom SEO persistence are not available in the current backend
 and are labeled as local-only settings in the UI.
 

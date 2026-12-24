@@ -24,6 +24,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { getPublicProfileUrl } from "../../lib/public-profile";
 import { getSubscriptionPresentation } from "../../lib/subscription";
 import { useProofly } from "../../hooks/use-proofly";
+import { BrandLogo } from "./brand-logo";
 import { Button } from "../ui/button";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { FeedbackProvider, useFeedback } from "./feedback-provider";
@@ -198,12 +199,7 @@ function DashboardShell() {
             <Menu size={19} />
           </Button>
           <span className="brand-lockup workspace-brand">
-            <span className="brand-mark">
-              <span />
-              <span />
-              <span />
-            </span>
-            <span>prooflynk</span>
+            <BrandLogo height={30} />
           </span>
           <span className="crumb-slash">/</span>
           <span className="crumb-label">{title}</span>
@@ -329,12 +325,7 @@ function DashboardShell() {
         <aside className={`workspace-sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
           <div className="sidebar-mobile-head">
             <span className="brand-lockup">
-              <span className="brand-mark">
-                <span />
-                <span />
-                <span />
-              </span>
-              <span>prooflynk</span>
+              <BrandLogo height={28} />
             </span>
             <Button
               variant="ghost"

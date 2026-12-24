@@ -282,7 +282,7 @@ export function FeedbackDialog({
               </span>
               <DialogHeader className="mb-0 items-center pr-0 text-center">
                 <DialogTitle>Thanks, we read every message</DialogTitle>
-                <DialogDescription>Your note is with the Proofly team.</DialogDescription>
+                <DialogDescription>Your note is with the Prooflynk team.</DialogDescription>
               </DialogHeader>
             </div>
           ) : (

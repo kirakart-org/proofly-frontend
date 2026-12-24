@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./landing-page-template.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { BrandLogo } from "./brand-logo";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -1585,37 +1586,6 @@ function Icon({
         </svg>
       );
   }
-}
-
-function BrandMark({ size = 28 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      className="stt-mark"
-    >
-      <rect
-        x="1"
-        y="1"
-        width="30"
-        height="30"
-        rx="8"
-        fill="currentColor"
-        opacity="0.08"
-        stroke="currentColor"
-        strokeOpacity="0.3"
-      />
-      <path d="M6 23l6.2-9.5 3.6 5.2 3.2-4.6L26 23z" fill="currentColor" />
-      <path
-        d="M12.2 13.5l1.9 2.9-1.9-.8-1.6 1.2z"
-        fill="var(--stt-bg)"
-        opacity="0.9"
-      />
-      <circle cx="22.5" cy="9.5" r="2.2" fill="var(--stt-accent)" />
-    </svg>
-  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -3900,7 +3870,7 @@ function Waitlist({
         >
           <Icon name="close" size={13} />
         </button>
-        <BrandMark size={34} />
+        <BrandLogo height={28} variant="on-dark" />
         {state === "done" ? (
           <div className="stt-done">
             <span className="stt-done-ic">
@@ -4455,8 +4425,7 @@ export default function SummitTeamsTemplate(
               onClick={(e) => (e.preventDefault(), go("top"))}
               aria-label={brand.name + ", back to top"}
             >
-              <BrandMark />
-              <span>{brand.name}</span>
+              <BrandLogo height={30} />
             </a>
             <nav className="stt-links" aria-label="Primary">
               {nav.map((l) => (
@@ -4660,22 +4629,45 @@ export default function SummitTeamsTemplate(
         </div>
         <div className="stt-footer-shade" aria-hidden="true" />
         <div className="stt-footer-bar">
-          <a
-            href="#"
-            className="stt-footer-brand"
-            onClick={(e) => (e.preventDefault(), go("top"))}
-            aria-label={brand.name + ", back to top"}
-          >
-            <BrandMark size={28} />
-            <strong>{brand.name}</strong>
-          </a>
-          <p className="stt-footer-tag">{footer.text}</p>
-          <div className="stt-footer-end">
-            <Link to="/login" className="stt-footer-login">
-              {login}
-            </Link>
+          <div className="stt-footer-main">
+            <div className="stt-footer-identity">
+              <a
+                href="#"
+                className="stt-footer-brand"
+                onClick={(e) => (e.preventDefault(), go("top"))}
+                aria-label={brand.name + ", back to top"}
+              >
+                <BrandLogo height={28} variant="on-dark" />
+              </a>
+              <p className="stt-footer-tag">{footer.text}</p>
+            </div>
+            <div className="stt-footer-owner">
+              <span className="stt-footer-label">Founder &amp; CEO</span>
+              <strong>Jayasuriya</strong>
+            </div>
+            <div className="stt-footer-contact">
+              <span className="stt-footer-label">Contact</span>
+              <a href="mailto:prooflynksupport@gmail.com">prooflynksupport@gmail.com</a>
+            </div>
+          </div>
+          <div className="stt-footer-bottom">
+            <nav className="stt-footer-links" aria-label="Footer">
+              <a
+                href={`#${uid}-how`}
+                onClick={navClick({ label: "About Us", to: "how" })}
+              >
+                About Us
+              </a>
+              <a href="/legal/privacy-policy.pdf" target="_blank" rel="noopener noreferrer">
+                Privacy Policy
+              </a>
+              <a href="/legal/terms-of-service.pdf" target="_blank" rel="noopener noreferrer">
+                Terms &amp; Conditions
+              </a>
+              <Link to="/login" className="stt-footer-login">{login}</Link>
+            </nav>
             <span className="stt-footer-copy">
-              © {year} {brand.name}
+              © 2026 Prooflynk. All rights reserved.
             </span>
           </div>
         </div>

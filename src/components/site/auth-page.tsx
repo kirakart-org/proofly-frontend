@@ -298,7 +298,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           {isRegister ? "YOUR NEXT CHAPTER STARTS HERE" : "WELCOME BACK"}
         </p>
         <h1 id="auth-title" tabIndex={-1}>
-          {isRegister ? "Create your account" : "Log in to Proofly"}
+          {isRegister ? "Create your account" : "Log in to Prooflynk"}
         </h1>
         <p className="auth-description">
           {isRegister
@@ -482,7 +482,7 @@ export function AuthPage({ mode }: AuthPageProps) {
         </form>
         <AuthLegalNotice />
         <p className="auth-switch">
-          {isRegister ? "Already have an account?" : "New to Proofly?"}{" "}
+          {isRegister ? "Already have an account?" : "New to Prooflynk?"}{" "}
           <Link to={isRegister ? "/login" : "/register"} replace>
             {isRegister ? "Log in" : "Create an account"}
           </Link>
