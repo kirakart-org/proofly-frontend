@@ -17,6 +17,7 @@ import {
   type AICreditWallet,
 } from "../../lib/ai-website-builder-api";
 import type { GenerationTool } from "../../lib/builder/generation-tools";
+import { consumeLandingPrompt } from "../../lib/landing-prompt";
 
 export type AssistantMessage = { id: string; role: "assistant" | "user"; text: string };
 
@@ -120,7 +121,7 @@ export function AssistantPanel({
   generation: GenerationProgress | null;
   onRetryWallet: () => void;
 }) {
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(() => consumeLandingPrompt());
   const listRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastAssistantMessageId = [...messages].reverse().find((message) => message.role === "assistant")?.id;
