@@ -2,6 +2,7 @@
 
 import { useNavigate } from "react-router-dom";
 import { useProofly } from "../../hooks/use-proofly";
+import { saveLandingPrompt } from "../../lib/landing-prompt";
 import SummitTeamsTemplate from "./summit-agreement-template";
 import type {
   SttAccess,
@@ -40,15 +41,15 @@ const nav: SttNavLink[] = [
 ];
 
 const hero: SttHero = {
-  eyebrow: "NO-CODE WEBSITE BUILDER",
+  eyebrow: "AI website builder for freelancers and small businesses",
   eyebrowTag: "LAUNCH IN 60 SECONDS",
   eyebrowFaces: [
     "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&h=160&q=80&crop=faces",
     "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=160&h=160&q=80&crop=faces",
     "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=160&h=160&q=80&crop=faces",
   ],
-  title: ["Build and publish your", "website in under a minute."],
-  text: "Create one customizable page for your links, work, services, and products. Share one simple URL wherever people find you.",
+  title: ["Tell AI about your business.", "Get your website ready to publish."],
+  text: "Describe what you do. Edit the draft, publish it and share your link.",
   cta: "Create your free page",
   photo: bg("68% 38%"),
 };
@@ -530,8 +531,18 @@ export default function LandingPage({
     navigate("/app");
   }
 
+  function handleGeneratePrompt(prompt: string) {
+    saveLandingPrompt(prompt);
+    if (isAuthLoading) {
+      notify("Please wait while we restore your session, then try again.", "info");
+      return;
+    }
+    navigate(isAuthenticated ? "/app/builder" : "/register");
+  }
+
   return (
     <SummitTeamsTemplate
+      className="prooflynk-landing"
       accent="#7c6cff"
       brand={brand}
       nav={nav}
@@ -558,6 +569,7 @@ export default function LandingPage({
       onJoin={(email) => console.log("join", email)}
       onSelectPlan={handleSelectPlan}
       onCta={(which) => console.log("cta", which)}
+      onGeneratePrompt={handleGeneratePrompt}
     />
   );
 }

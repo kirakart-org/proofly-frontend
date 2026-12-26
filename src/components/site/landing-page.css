@@ -14,9 +14,9 @@
 
 
 .proofly-landing a { color: inherit; text-decoration: none; }
-.proofly-landing button { font: inherit; }
+.proofly-landing button:not(.landing-button) { font: inherit; }
 .proofly-landing a:focus-visible,
-.proofly-landing button:focus-visible { outline: 3px solid #a99eff; outline-offset: 3px; }
+.proofly-landing button:focus-visible:not(.landing-button) { outline: 3px solid #a99eff; outline-offset: 3px; }
 .proofly-landing .brand-mark span { background: var(--landing-violet); }
 
 .landing-nav {

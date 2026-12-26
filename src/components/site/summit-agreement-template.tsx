@@ -6,6 +6,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./landing-page-template.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandLogo } from "./brand-logo";
+import { LandingAiHero } from "./landing-ai-hero";
+import { LandingHeroScene } from "./landing-hero-scene";
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -172,6 +174,7 @@ export type SummitTeamsTemplateProps = {
   onRefreshSubscription?: () => unknown;
   onDismissSubscriptionNotice?: () => unknown;
   onCta?: (which: "primary" | "secondary") => unknown;
+  onGeneratePrompt?: (prompt: string) => unknown;
 };
 
 // #region range
@@ -3984,6 +3987,7 @@ export default function SummitTeamsTemplate(
     onRefreshSubscription,
     onDismissSubscriptionNotice,
     onCta,
+    onGeneratePrompt,
   } = props;
   const reduced = useReducedMotion();
   const uid = "stt" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -4036,107 +4040,119 @@ export default function SummitTeamsTemplate(
 
       const hero = root.querySelector(".stt-hero") as HTMLElement | null;
       if (!R && hero) {
+        const media = q(".stt-hero-media")[0] as HTMLElement | undefined;
+        const copy = q(".stt-hero-copy")[0] as HTMLElement | undefined;
         /* load: the range settles, the words rise out of their masks */
         const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
-        intro
-          .fromTo(
-            q(".stt-hero-media"),
-            { scale: 1.22 },
-            { scale: 1.06, duration: 2.4, ease: "power2.out" },
+        intro.fromTo(
+          q(".stt-nav-inner"),
+          { y: -24, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.9 },
+          0.3,
+        );
+        if (media) {
+          intro
+            .fromTo(
+              q(".stt-hero-media"),
+              { scale: 1.22 },
+              { scale: 1.06, duration: 2.4, ease: "power2.out" },
+              0,
+            )
+            .fromTo(
+              q(".stt-hero-glow"),
+              { opacity: 0 },
+              { opacity: 1, duration: 2 },
+              0.2,
+            )
+            .fromTo(
+              q(".stt-eyebrow"),
+              { y: 16, opacity: 0, filter: "blur(6px)" },
+              { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.9 },
+              0.45,
+            )
+            .fromTo(
+              q(".stt-hero-title .stt-w > span"),
+              { yPercent: 110, rotate: 4 },
+              { yPercent: 0, rotate: 0, duration: 1.1, stagger: 0.07 },
+              0.55,
+            )
+            .fromTo(
+              q(".stt-hero-text, .stt-hero-cta"),
+              { y: 18, opacity: 0 },
+              { y: 0, opacity: 1, duration: 0.9, stagger: 0.1 },
+              1,
+            )
+            .fromTo(
+              q(".stt-scroll-cue"),
+              { opacity: 0 },
+              { opacity: 1, duration: 0.8 },
+              1.5,
+            );
+
+          /* scroll: the frame closes in, the range sinks, the copy lifts away */
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              trigger: hero,
+              scroller,
+              start: "top top",
+              end: "bottom top",
+              scrub: 0.6,
+            },
+          });
+          tl.fromTo(
+            q(".stt-hero-frame"),
+            { clipPath: "inset(0px 0px 0px 0px round 28px)" },
+            { clipPath: "inset(70px 48px 0px 48px round 44px)", ease: "none" },
             0,
           )
-          .fromTo(
-            q(".stt-hero-glow"),
-            { opacity: 0 },
-            { opacity: 1, duration: 2 },
-            0.2,
-          )
-          .fromTo(
-            q(".stt-nav-inner"),
-            { y: -24, opacity: 0 },
-            { y: 0, opacity: 1, duration: 0.9 },
-            0.3,
-          )
-          .fromTo(
-            q(".stt-eyebrow"),
-            { y: 16, opacity: 0, filter: "blur(6px)" },
-            { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.9 },
-            0.45,
-          )
-          .fromTo(
-            q(".stt-hero-title .stt-w > span"),
-            { yPercent: 110, rotate: 4 },
-            { yPercent: 0, rotate: 0, duration: 1.1, stagger: 0.07 },
-            0.55,
-          )
-          .fromTo(
-            q(".stt-hero-text, .stt-hero-cta"),
+            .to(
+              q(".stt-hero-media"),
+              { yPercent: 16, scale: 1.16, ease: "none" },
+              0,
+            )
+            .to(
+              q(".stt-hero-copy"),
+              { yPercent: -36, opacity: 0, ease: "none" },
+              0,
+            )
+            .to(q(".stt-mist"), { xPercent: 12, opacity: 0.2, ease: "none" }, 0);
+
+          /* pointer parallax on the hero */
+          if (
+            typeof matchMedia === "function" &&
+            matchMedia("(hover: hover)").matches &&
+            copy
+          ) {
+            const mx = gsap.quickTo(media, "x", {
+              duration: 1.4,
+              ease: "power3",
+            });
+            const my = gsap.quickTo(media, "y", {
+              duration: 1.4,
+              ease: "power3",
+            });
+            const cx = gsap.quickTo(copy, "x", {
+              duration: 1.6,
+              ease: "power3",
+            });
+            const move = (e: PointerEvent) => {
+              const r = hero.getBoundingClientRect();
+              const nx = (e.clientX - r.left) / r.width - 0.5;
+              const ny = (e.clientY - r.top) / r.height - 0.5;
+              mx(nx * -26);
+              my(ny * -16);
+              cx(nx * 10);
+            };
+            hero.addEventListener("pointermove", move);
+            return () => hero.removeEventListener("pointermove", move);
+          }
+        } else {
+          intro.fromTo(
+            q(".stt-hero-ai-copy, .stt-hero-ai-preview"),
             { y: 18, opacity: 0 },
-            { y: 0, opacity: 1, duration: 0.9, stagger: 0.1 },
-            1,
-          )
-          .fromTo(
-            q(".stt-scroll-cue"),
-            { opacity: 0 },
-            { opacity: 1, duration: 0.8 },
-            1.5,
+            { y: 0, opacity: 1, duration: 0.9, stagger: 0.12 },
+            0.4,
           );
-
-        /* scroll: the frame closes in, the range sinks, the copy lifts away */
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: hero,
-            scroller,
-            start: "top top",
-            end: "bottom top",
-            scrub: 0.6,
-          },
-        });
-        tl.fromTo(
-          q(".stt-hero-frame"),
-          { clipPath: "inset(0px 0px 0px 0px round 28px)" },
-          { clipPath: "inset(70px 48px 0px 48px round 44px)", ease: "none" },
-          0,
-        )
-          .to(
-            q(".stt-hero-media"),
-            { yPercent: 16, scale: 1.16, ease: "none" },
-            0,
-          )
-          .to(
-            q(".stt-hero-copy"),
-            { yPercent: -36, opacity: 0, ease: "none" },
-            0,
-          )
-          .to(q(".stt-mist"), { xPercent: 12, opacity: 0.2, ease: "none" }, 0);
-
-        /* pointer parallax on the hero */
-        if (
-          typeof matchMedia === "function" &&
-          matchMedia("(hover: hover)").matches
-        ) {
-          const mx = gsap.quickTo(q(".stt-hero-media")[0], "x", {
-            duration: 1.4,
-            ease: "power3",
-          });
-          const my = gsap.quickTo(q(".stt-hero-media")[0], "y", {
-            duration: 1.4,
-            ease: "power3",
-          });
-          const cx = gsap.quickTo(q(".stt-hero-copy")[0], "x", {
-            duration: 1.6,
-            ease: "power3",
-          });
-          const move = (e: PointerEvent) => {
-            const r = hero.getBoundingClientRect();
-            const nx = (e.clientX - r.left) / r.width - 0.5;
-            const ny = (e.clientY - r.top) / r.height - 0.5;
-            mx(nx * -26);
-            my(ny * -16);
-            cx(nx * 10);
-          };
-          hero.addEventListener("pointermove", move);
-          return () => hero.removeEventListener("pointermove", move);
         }
       }
     }, root);
@@ -4477,63 +4493,13 @@ export default function SummitTeamsTemplate(
       </div>
 
       <main>
-        <section className="stt-hero" aria-labelledby={uid + "-title"}>
-          <div className="stt-hero-frame">
-            <div className="stt-hero-media">
-              <Photo photo={hero.photo} tone="golden" seed={2} eager large />
-            </div>
-            <div className="stt-hero-glow" aria-hidden="true" />
-            <div className="stt-mist" aria-hidden="true" />
-            <div className="stt-hero-fade" aria-hidden="true" />
-            <div className="stt-hero-copy">
-              <span className="stt-eyebrow">
-                {hero.eyebrow}
-                <span className="stt-eyebrow-tag">
-                  <span className="stt-faces">
-                    {hero.eyebrowFaces.map((f, i) => (
-                      <Avatar
-                        key={i}
-                        name={"Founder " + (i + 1)}
-                        src={f}
-                        size={18}
-                      />
-                    ))}
-                  </span>
-                  {hero.eyebrowTag}
-                </span>
-              </span>
-              <h1 id={uid + "-title"} className="stt-hero-title">
-                {hero.title.map((line, i) => (
-                  <React.Fragment key={i}>
-                    {i > 0 && " "}
-                    <span className="stt-line">
-                      <Split text={line} />
-                    </span>
-                  </React.Fragment>
-                ))}
-              </h1>
-              <p className="stt-hero-text">{hero.text}</p>
-              <button
-                type="button"
-                className="stt-btn stt-btn-light stt-hero-cta"
-                onClick={() => navigate("/register")}
-              >
-                {hero.cta}
-                <span className="stt-btn-arrow">
-                  <Icon name="arrow" size={14} />
-                </span>
-              </button>
-            </div>
-            <button
-              type="button"
-              className="stt-scroll-cue"
-              onClick={() => go("how")}
-              aria-label="Scroll to how it works"
-            >
-              <span />
-            </button>
-          </div>
-        </section>
+        <LandingAiHero
+          titleId={uid + "-title"}
+          onGenerate={(prompt) => {
+            if (onGeneratePrompt) onGeneratePrompt(prompt);
+            else navigate("/register");
+          }}
+        />
 
         <div className="stt-logos" aria-label="Teams using us">
           <div className="stt-logos-track">
@@ -4596,6 +4562,7 @@ export default function SummitTeamsTemplate(
           <div className="stt-cta-card">
             <div className="stt-cta-media">
               <Photo photo={cta.photo} tone="night" seed={11} />
+              <LandingHeroScene variant="cta" />
             </div>
             {cta.flags && <PrayerFlags />}
             <div className="stt-cta-shade" aria-hidden="true" />
