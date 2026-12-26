@@ -118,7 +118,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
-button, input, textarea, select { font: inherit; }
+button:not(.landing-button), input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; }
