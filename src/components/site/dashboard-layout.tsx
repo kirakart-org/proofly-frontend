@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   ArrowUpRight,
   Bell,
   BriefcaseBusiness,
@@ -6,6 +7,7 @@ import {
   ChevronDown,
   CircleHelp,
   CreditCard,
+  Copy,
   Gift,
   LayoutDashboard,
   LogOut,
@@ -21,7 +23,9 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { api, ApiError } from "../../api.js";
 import { getPublicProfileUrl } from "../../lib/public-profile";
+import { readReferralSummary } from "../../lib/referrals";
 import { getSubscriptionPresentation, getTrialEndLabel } from "../../lib/subscription";
 import { useProofly } from "../../hooks/use-proofly";
 import { BrandLogo } from "./brand-logo";
@@ -37,7 +41,6 @@ const navigation = [
   { path: "testimonials", label: "Testimonials", icon: Star },
   { path: "enquiries", label: "Enquiries", icon: MessageSquareText },
   { path: "builder", label: "Website Builder", icon: Sparkles },
-  { path: "referrals", label: "Referrals & Rewards", icon: Gift },
 ];
 
 const commandItems = [
@@ -67,6 +70,7 @@ function DashboardShell() {
   const {
     data,
     notify,
+    clearSession,
     logout,
     userEmail,
     subscriptionInfo,
@@ -81,11 +85,13 @@ function DashboardShell() {
   const [commandQuery, setCommandQuery] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isRefreshingSubscription, setIsRefreshingSubscription] = useState(false);
+  const [isCopyingReferralLink, setIsCopyingReferralLink] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const commandInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const isWebsiteBuilder = location.pathname.startsWith("/app/builder");
+  const isReferralsPage = location.pathname.startsWith("/app/referrals");
   const publicProfileUrl = getPublicProfileUrl(data.business.slug);
   const accountInitials = userEmail.split("@")[0].slice(0, 2).toUpperCase() || "A";
   const accountName = userEmail.split("@")[0] || "Account";
@@ -163,6 +169,32 @@ function DashboardShell() {
       notify("Unable to end your session. Please try again.", "error");
     } finally {
       setIsLoggingOut(false);
+    }
+  };
+
+  const handleCopyReferralLink = async () => {
+    if (isCopyingReferralLink) return;
+    setIsCopyingReferralLink(true);
+    try {
+      const response = await api.get("/referrals/me");
+      const { referralLink } = readReferralSummary(response);
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard access is unavailable in this browser.");
+      }
+      await navigator.clipboard.writeText(referralLink);
+      notify("Referral link copied.");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        clearSession();
+        navigate("/login", { replace: true });
+        return;
+      }
+      notify(
+        error instanceof Error ? error.message : "Could not copy your referral link.",
+        "error",
+      );
+    } finally {
+      setIsCopyingReferralLink(false);
     }
   };
 
@@ -358,7 +390,33 @@ function DashboardShell() {
               </NavLink>
             ))}
           </nav>
-          <div className="sidebar-footer">
+          <div className="sidebar-referral-promo">
+            <div className={`sidebar-referral-card${isReferralsPage ? " active" : ""}`}>
+              <NavLink
+                to="/app/referrals"
+                className="sidebar-referral-heading"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Open referral details"
+              >
+                <Gift size={15} strokeWidth={2} aria-hidden="true" />
+                <strong>Refer and earn</strong>
+                <ArrowRight size={14} className="sidebar-referral-arrow" aria-hidden="true" />
+              </NavLink>
+              <span className="sidebar-referral-description">
+                Invite a friend and earn rewards.
+              </span>
+              <button
+                type="button"
+                className="sidebar-referral-cta"
+                onClick={() => void handleCopyReferralLink()}
+                disabled={isCopyingReferralLink}
+              >
+                <Copy size={12} aria-hidden="true" />
+                {isCopyingReferralLink ? "Copying link..." : "Get invite link"}
+              </button>
+            </div>
+          </div>
+          <div className="sidebar-footer sidebar-footer-with-referral">
             <NavLink to="/app/billing" onClick={() => setMobileOpen(false)}>
               <CreditCard size={17} /> Billing & Usage
             </NavLink>
