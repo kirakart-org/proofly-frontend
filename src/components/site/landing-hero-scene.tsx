@@ -13,6 +13,7 @@ uniform vec2 u_res;
 uniform float u_time;
 uniform vec2 u_mouse;
 uniform float u_cta;
+uniform float u_glow;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -52,8 +53,8 @@ void main() {
   vec3 col = bg;
 
   vec3 ro = vec3(mouse.x, 0.08 + mouse.y, -2.55);
-  vec3 rd = normalize(vec3(p.x, p.y + mix(0.18, 0.02, u_cta), 1.4));
-  vec3 orbShift = mix(vec3(0.0, -0.42, 0.12), vec3(0.0, -0.08, 0.12), u_cta);
+  vec3 rd = normalize(vec3(p.x, p.y + mix(0.1, 0.02, u_cta), 1.4));
+  vec3 orbShift = mix(vec3(0.0, -0.22, 0.12), vec3(0.0, -0.08, 0.12), u_cta);
 
   float travel = 0.0;
   float glow = 0.0;
@@ -85,10 +86,11 @@ void main() {
     float shade = 0.22 + 0.62 * max(dot(nrm, normalize(vec3(-0.4, 0.7, -0.5))), 0.0);
     vec3 orb = mix(vec3(0.12, 0.10, 0.28), vec3(0.42, 0.36, 0.86), shade);
     orb += vec3(0.70, 0.66, 1.0) * fres * 0.38;
-    col = mix(col, orb, mix(0.78, 0.48, u_cta));
+    col = mix(col, orb, mix(0.78 * u_glow, 0.48, u_cta));
   }
 
-  col += vec3(0.42, 0.36, 0.95) * glow * mix(0.48, 0.26, u_cta);
+  float heroGlow = min(glow, 2.0) * 0.48 * u_glow;
+  col += vec3(0.42, 0.36, 0.95) * mix(heroGlow, glow * 0.26, u_cta);
 
   float horizon = mix(-0.28, -0.08, u_cta) + mouse.y * 0.06;
   if (p.y < horizon) {
@@ -108,8 +110,8 @@ void main() {
     col += vec3(0.58, 0.50, 1.0) * pow(aurora, 2.2) * 0.08;
   }
 
-  float copySafe = smoothstep(0.08, 0.46, p.y) * (1.0 - u_cta);
-  col = mix(col, bg, copySafe * 0.55);
+  float copySafe = smoothstep(0.02, 0.18, p.y) * (1.0 - u_cta);
+  col = mix(col, bg, copySafe * 0.9);
   float ctaSafe = (1.0 - smoothstep(0.18, 0.62, length(p * vec2(0.9, 1.15)))) * u_cta;
   col = mix(col, bg, ctaSafe * 0.38);
 
@@ -187,7 +189,8 @@ export function LandingHeroScene({
     const uTime = gl.getUniformLocation(program, "u_time");
     const uMouse = gl.getUniformLocation(program, "u_mouse");
     const uCta = gl.getUniformLocation(program, "u_cta");
-    if (loc < 0 || !uRes || !uTime || !uMouse || !uCta) {
+    const uGlow = gl.getUniformLocation(program, "u_glow");
+    if (loc < 0 || !uRes || !uTime || !uMouse || !uCta || !uGlow) {
       canvas.dataset.state = "fallback";
       return;
     }
@@ -198,9 +201,12 @@ export function LandingHeroScene({
     let running = true;
     let visible = true;
     const start = performance.now();
+    const compact = window.matchMedia("(max-width: 767px)");
+    let glowStrength = 0.35;
 
     const resize = () => {
       const parent = canvas.parentElement ?? canvas;
+      glowStrength = compact.matches ? 0.25 : 0.35;
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const width = Math.max(1, Math.floor(parent.clientWidth * dpr));
       const height = Math.max(1, Math.floor(parent.clientHeight * dpr));
@@ -222,6 +228,7 @@ export function LandingHeroScene({
       gl.uniform1f(uTime, reduced ? 0 : (now - start) / 1000);
       gl.uniform2f(uMouse, mouse.x, mouse.y);
       gl.uniform1f(uCta, variant === "cta" ? 1 : 0);
+      gl.uniform1f(uGlow, glowStrength);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       canvas.dataset.state = "ready";
     };
@@ -235,8 +242,8 @@ export function LandingHeroScene({
     const onPointer = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      target.x = (event.clientX - rect.left) / rect.width;
-      target.y = 1 - (event.clientY - rect.top) / rect.height;
+      target.x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+      target.y = Math.min(1, Math.max(0, 1 - (event.clientY - rect.top) / rect.height));
     };
 
     const observer = new IntersectionObserver(
@@ -249,7 +256,11 @@ export function LandingHeroScene({
     resize();
     draw(performance.now());
     observer.observe(canvas);
-    window.addEventListener("resize", resize);
+    const onResize = () => {
+      resize();
+      if (reduced) draw(performance.now());
+    };
+    window.addEventListener("resize", onResize);
     window.addEventListener("pointermove", onPointer, { passive: true });
     if (!reduced) frame = requestAnimationFrame(loop);
 
@@ -257,7 +268,7 @@ export function LandingHeroScene({
       running = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointer);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);

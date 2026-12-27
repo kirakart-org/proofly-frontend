@@ -33,7 +33,7 @@ export function TestimonialCard({ item }: { item: Testimonial }) {
 
 export function TestimonialsSection({ items }: { items: Testimonial[] }) {
   return (
-    <section className="pp-section" id="testimonials" aria-labelledby="pp-testimonials-title">
+    <section className="pp-section pp-testimonials" id="testimonials" aria-labelledby="pp-testimonials-title">
       <div className="pp-container">
         <Reveal>
           <SectionHeader id="pp-testimonials-title" eyebrow="Testimonials" title="What customers say" />
