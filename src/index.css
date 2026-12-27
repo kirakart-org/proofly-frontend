@@ -883,6 +883,7 @@ html[data-theme="dark"] .brand-logo[data-variant="auto"] .brand-logo-on-dark { d
 .account-menu a, .account-menu .account-menu-plan { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 8px; color: var(--foreground-secondary); font-size: 13px; text-decoration: none; }
 .account-menu-plan { flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
 .account-plan-badge { display: inline-flex; align-self: flex-start; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-secondary); color: var(--foreground); font-size: 12px; font-weight: 600; }
+.account-menu-trial-end { color: var(--success); font-size: 12px; font-weight: 600; }
 .account-menu-plan button, .account-menu a:hover { background: var(--surface-secondary); color: var(--foreground); }
 .dashboard-state { display: flex; min-height: 170px; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; border: 1px solid var(--workspace-border); border-radius: 14px; background: var(--workspace-surface); color: var(--workspace-muted); text-align: center; font-size: 13px; }
 .dashboard-state p { margin: 0; }

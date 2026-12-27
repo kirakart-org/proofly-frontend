@@ -22,7 +22,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { getPublicProfileUrl } from "../../lib/public-profile";
-import { getSubscriptionPresentation } from "../../lib/subscription";
+import { getSubscriptionPresentation, getTrialEndLabel } from "../../lib/subscription";
 import { useProofly } from "../../hooks/use-proofly";
 import { BrandLogo } from "./brand-logo";
 import { Button } from "../ui/button";
@@ -92,6 +92,7 @@ function DashboardShell() {
   const subscriptionPresentation = subscriptionInfo
     ? getSubscriptionPresentation(subscriptionInfo)
     : null;
+  const trialEndLabel = subscriptionInfo ? getTrialEndLabel(subscriptionInfo) : null;
   const title =
     (location.pathname.startsWith("/app/builder")
       ? "Website Builder"
@@ -260,6 +261,7 @@ function DashboardShell() {
                 {subscriptionStatus === "ready" && subscriptionPresentation && (
                   <div className="account-menu-plan">
                     <span className="account-plan-badge">{subscriptionPresentation.label}</span>
+                    {trialEndLabel ? <span className="account-menu-trial-end">{trialEndLabel}</span> : null}
                     <button
                       type="button"
                       role="menuitem"

@@ -14,10 +14,16 @@ import { PublicHero, HERO_BIO_LIMIT } from "./PublicHero";
 import { PublicNavbar } from "./PublicNavbar";
 import { usePublicSeo } from "./seo";
 import { EmptyStateGuard } from "./shared";
-import { PublicProfileError, PublicProfileNotFound, PublicProfileSkeleton } from "./states";
+import {
+  PublicProfileError,
+  PublicProfileNotFound,
+  PublicProfileSkeleton,
+  PublicProfileSubscriptionExpired,
+} from "./states";
 import { TestimonialsSection } from "./TestimonialsSection";
 import type { NavItem, PublicPageContent, PublicPageStatus, SectionId } from "./types";
 import { cleanContact, telHref, whatsappHref } from "./utils";
+import { isSubscriptionRequiredError } from "../../../lib/subscription";
 
 type SectionConfig = {
   id: SectionId;
@@ -27,7 +33,13 @@ type SectionConfig = {
   render: () => ReactNode;
 };
 
-export function PublicProfilePage({ username }: { username?: string } = {}) {
+export function PublicProfilePage({
+  username,
+  onUpgrade,
+}: {
+  username?: string;
+  onUpgrade?: () => void;
+} = {}) {
   const { slug = "" } = useParams();
   const pageUsername = username ?? slug;
   const [searchParams] = useSearchParams();
@@ -38,6 +50,7 @@ export function PublicProfilePage({ username }: { username?: string } = {}) {
   const [page, setPage] = useState<PublicPageContent | null>(null);
   const [status, setStatus] = useState<PublicPageStatus>("loading");
   const [errorMessage, setErrorMessage] = useState("");
+  const [subscriptionExpired, setSubscriptionExpired] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [enquiryAbout, setEnquiryAbout] = useState<string | null>(null);
 
@@ -46,6 +59,7 @@ export function PublicProfilePage({ username }: { username?: string } = {}) {
     setPage(null);
     setStatus("loading");
     setErrorMessage("");
+    setSubscriptionExpired(false);
     setEnquiryAbout(null);
 
     if (!pageUsername) {
@@ -75,6 +89,11 @@ export function PublicProfilePage({ username }: { username?: string } = {}) {
           setStatus("notFound");
           return;
         }
+        if (isSubscriptionRequiredError(error)) {
+          setSubscriptionExpired(true);
+          setStatus("error");
+          return;
+        }
         setErrorMessage(error instanceof Error ? error.message : "Unable to load this page.");
         setStatus("error");
       });
@@ -100,6 +119,15 @@ export function PublicProfilePage({ username }: { username?: string } = {}) {
 
   if (status === "loading") return <PublicProfileSkeleton />;
   if (status === "error") {
+    if (subscriptionExpired) {
+      return (
+        <PublicProfileSubscriptionExpired
+          homeUrl={prooflyHomeUrl}
+          onRetry={() => setRetryCount((count) => count + 1)}
+          onUpgrade={onUpgrade ?? (() => window.location.assign(`${prooflyHomeUrl}app/billing`))}
+        />
+      );
+    }
     return <PublicProfileError message={errorMessage} homeUrl={prooflyHomeUrl} onRetry={() => setRetryCount((count) => count + 1)} />;
   }
   if (status === "notFound" || !page) {

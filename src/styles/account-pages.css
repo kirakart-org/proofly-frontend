@@ -160,6 +160,11 @@
   font-size: 13px;
 }
 
+.billing-plan-copy .billing-trial-end {
+  color: var(--success);
+  font-weight: 600;
+}
+
 .billing-plan-meta {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -44,7 +44,7 @@ import {
   normalizeCurrencyCode,
   SUPPORTED_CURRENCIES,
 } from "../../lib/currency";
-import { getSubscriptionPresentation } from "../../lib/subscription";
+import { getSubscriptionPresentation, getTrialEndLabel } from "../../lib/subscription";
 import { fetchAICreditWallet, type AICreditWallet } from "../../lib/ai-website-builder-api";
 import { ProfilePage, SessionsPage } from "./account-pages";
 import "../../styles/account-pages.css";
@@ -1463,14 +1463,8 @@ function BusinessEditor() {
           return;
         }
         if (error instanceof ApiError && error.status === 404) {
-          setData((current) => ({
-            ...current,
-            business: { ...current.business, id: undefined },
-          }));
-          setDraft(createEmptyBusiness());
-          setCurrentUsername("");
-          setIsCreating(true);
-          setProfileStatus("ready");
+          setProfileError("This business could not be found. Reload your businesses and try again.");
+          setProfileStatus("error");
           return;
         }
         setProfileError(error instanceof Error ? error.message : "Unable to load your business profile.");
@@ -1616,6 +1610,13 @@ function BusinessEditor() {
         navigate("/login", { replace: true });
         return;
       }
+      if (error instanceof ApiError && error.status === 409) {
+        const message = "That username is already taken. Choose a different username and try again.";
+        setUsernameStatus("taken");
+        setUsernameError(message);
+        setSaveError(message);
+        return;
+      }
       setSaveError(error instanceof Error ? error.message : "Unable to save your business profile.");
     } finally {
       setIsSaving(false);
@@ -1668,12 +1669,19 @@ function BusinessEditor() {
                   />
                 </div>
                 {draft.slug && (
-                  <small className={`username-status username-${usernameStatus}`}>
-                    {usernameStatus === "checking" && "Checking availability..."}
-                    {usernameStatus === "available" && "Domain is available."}
-                    {usernameStatus === "taken" && "That username is already taken."}
-                    {usernameStatus === "error" && (usernameError || "Could not check username availability.")}
-                  </small>
+                  <>
+                    <small className={`username-status username-${usernameStatus}`}>
+                      {usernameStatus === "checking" && "Checking availability..."}
+                      {usernameStatus === "available" && "Domain is available."}
+                      {usernameStatus === "taken" && "That username is already taken."}
+                      {usernameStatus === "error" && (usernameError || "Could not check username availability.")}
+                    </small>
+                    <small>
+                      <a href={getPublicProfileUrl(draft.slug)} target="_blank" rel="noreferrer">
+                        {getPublicProfileUrl(draft.slug)}
+                      </a>
+                    </small>
+                  </>
                 )}
               </Field>
               <Field label="Your headline" className="full-field"><Input required value={draft.tagline} onChange={(event) => change("tagline", event.target.value)} placeholder="What makes your work special?" /></Field>
@@ -2811,6 +2819,7 @@ function BillingPage() {
     subscriptionStatus === "loading"
       ? "Checking plan…"
       : presentation?.label ?? "Plan unavailable";
+  const trialEndLabel = subscriptionInfo ? getTrialEndLabel(subscriptionInfo) : null;
 
   return (
     <div className="page-stack account-surface billing-page">
@@ -2828,6 +2837,7 @@ function BillingPage() {
               <h2>{planLabel}</h2>
               <p>Manage your subscription and upgrade when you need more room to grow.</p>
               <small>This is the plan currently linked to your account.</small>
+              {trialEndLabel ? <p className="billing-trial-end">{trialEndLabel}</p> : null}
             </div>
           </div>
           <Button type="button" variant="accent" onClick={() => openUpgradeModal()}>
