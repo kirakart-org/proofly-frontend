@@ -1,10 +1,10 @@
-// Matches the full subscription router paths currently published by the backend Swagger UI.
-export const SUBSCRIPTION_API_BASE_PATH = "/subscription/api/v1/subscription";
+export const SUBSCRIPTION_API_BASE_PATH = "/subscription";
 
 export type SubscriptionInfo = {
   status: string;
   planCode: string | null;
   daysRemaining: number | null;
+  trialEndsAt: string | null;
   hasAccess: boolean;
 };
 
@@ -25,6 +25,26 @@ export function isSubscriptionActivationPending(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function isSubscriptionRequiredError(value: unknown, depth = 0): boolean {
+  if (depth > 5 || value == null) return false;
+
+  if (typeof value === "string") {
+    if (value.includes("SUBSCRIPTION_REQUIRED")) return true;
+    try {
+      return isSubscriptionRequiredError(JSON.parse(value), depth + 1);
+    } catch {
+      return false;
+    }
+  }
+
+  if (!isRecord(value)) return false;
+  if (value.code === "SUBSCRIPTION_REQUIRED") return true;
+
+  return ["details", "detail", "error", "errors", "message", "data"].some((key) =>
+    isSubscriptionRequiredError(value[key], depth + 1),
+  );
 }
 
 function readPlanCode(value: unknown): string | null {
@@ -64,8 +84,18 @@ export function readSubscriptionInfo(value: unknown): SubscriptionInfo {
     typeof daysValue === "number" && Number.isFinite(daysValue)
       ? Math.max(0, Math.floor(daysValue))
       : null;
+  const trialEndValue =
+    subscription.trial_end ??
+    subscription.trial_ends_at ??
+    value.trial_end ??
+    value.trial_ends_at;
+  const trialEndsAt =
+    typeof trialEndValue === "string" && Number.isFinite(Date.parse(trialEndValue))
+      ? trialEndValue
+      : null;
+  const normalizedStatus = status.toLowerCase().replace(/[\s-]+/g, "_");
   const hasAccess =
-    status.toLowerCase() === "active" &&
+    ["active", "trial", "trialing"].includes(normalizedStatus) &&
     (subscription.has_access === true || value.has_access === true);
 
   if (!status && !planCode && !hasAccess) {
@@ -76,8 +106,24 @@ export function readSubscriptionInfo(value: unknown): SubscriptionInfo {
     status: status || "unknown",
     planCode,
     daysRemaining,
+    trialEndsAt,
     hasAccess,
   };
+}
+
+export function getTrialEndLabel(subscription: SubscriptionInfo): string | null {
+  const status = subscription.status.toLowerCase().replace(/[\s-]+/g, "_");
+  const planCode = subscription.planCode?.toLowerCase().replace(/[\s-]+/g, "_") ?? "";
+  if (!status.includes("trial") && !planCode.includes("trial")) return null;
+  if (!subscription.trialEndsAt) return null;
+
+  const trialEnd = new Date(subscription.trialEndsAt);
+  const formattedDate = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(trialEnd);
+  return `Free trial ends ${formattedDate}`;
 }
 
 export function getSubscriptionPresentation(
