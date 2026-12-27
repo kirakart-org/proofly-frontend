@@ -36,6 +36,10 @@
   --radius-card: var(--radius);
   --radius-button: 11px;
   --radius-input: 10px;
+  --sidebar-referral-background: #fff8dc;
+  --sidebar-referral-border: #ddc778;
+  --sidebar-referral-accent: #765700;
+  --sidebar-referral-muted: #786b45;
 
   /* Compatibility aliases used across the app */
   --paper: var(--background);
@@ -105,6 +109,10 @@
   --radius: 14px;
   --radius-card: var(--radius);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --sidebar-referral-background: #292317;
+  --sidebar-referral-border: rgba(255, 196, 0, 0.36);
+  --sidebar-referral-accent: #FFC400;
+  --sidebar-referral-muted: #d2c18a;
   color-scheme: dark;
 }
 
@@ -469,7 +477,7 @@ html[data-theme="dark"] .brand-logo[data-variant="auto"] .brand-logo-on-dark { d
 .user-avatar, .setting-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-secondary); color: var(--foreground); font-size: 11px; font-weight: 600; }
 .user-email { max-width: 165px; overflow: hidden; color: var(--foreground-secondary); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-menu-button, .sidebar-mobile-head { display: none !important; }
-.workspace-body { display: flex; max-width: 1600px; min-height: calc(100vh - 68px); margin: auto; }
+.workspace-body { display: flex; width: 100%; min-height: calc(100vh - 68px); }
 .workspace-sidebar { position: sticky; top: 68px; display: flex; flex: 0 0 264px; flex-direction: column; height: calc(100vh - 68px); padding: 28px 16px 18px; border-right: 1px solid var(--border); background: var(--background); }
 .workspace-label { padding: 0 12px; color: var(--foreground-muted); font-size: 12px; font-weight: 600; letter-spacing: .12em; }
 .workspace-nav { display: grid; gap: 4px; margin-top: 14px; }
@@ -479,6 +487,20 @@ html[data-theme="dark"] .brand-logo[data-variant="auto"] .brand-logo-on-dark { d
 .workspace-nav a.active { border-color: transparent; background: var(--surface); color: var(--foreground); font-weight: 500; box-shadow: var(--shadow-card); }
 .workspace-nav a.active svg { color: var(--primary); }
 .nav-count { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: auto; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-size: 12px; font-weight: 600; }
+.sidebar-referral-promo { margin-top: auto; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.sidebar-referral-card { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--sidebar-referral-border); border-radius: 14px; background: var(--sidebar-referral-background); color: var(--sidebar-referral-accent); text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.sidebar-referral-card:hover { border-color: var(--sidebar-referral-accent); color: var(--sidebar-referral-accent); transform: translateY(-1px); }
+.sidebar-referral-heading:focus-visible, .sidebar-referral-cta:focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent); outline-offset: 2px; }
+.sidebar-referral-heading { display: flex; align-items: center; gap: 7px; min-width: 0; color: inherit; text-decoration: none; }
+.sidebar-referral-heading strong { flex: 1; font-size: 13px; font-weight: 650; }
+.sidebar-referral-arrow { flex: 0 0 auto; transition: transform .15s ease; }
+.sidebar-referral-card:hover .sidebar-referral-arrow { transform: translateX(2px); }
+.sidebar-referral-description { color: var(--sidebar-referral-muted); font-size: 11px; line-height: 1.4; }
+.sidebar-referral-cta { display: flex; width: 96%; min-height: 26px; align-items: center; justify-self: center; justify-content: center; gap: 6px; padding: 0; border: 0; border-radius: 7px; background: #FFC400; color: #201F1C; cursor: pointer; font-family: inherit; font-size: 10px; font-weight: 650; }
+.sidebar-referral-cta:disabled { cursor: wait; opacity: .75; }
+.sidebar-referral-card.active { border-color: var(--primary); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent); }
+.sidebar-referral-card.active .sidebar-referral-heading > svg { color: var(--primary); }
+.sidebar-footer.sidebar-footer-with-referral { margin-top: 0; padding-top: 10px; border-top: 0; }
 .sidebar-footer { display: grid; gap: 2px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
 .sidebar-footer a, .sidebar-footer button { min-height: 40px; font-size: 14px; }
 .workspace-main { flex: 1; min-width: 0; max-width: 1330px; padding: 40px 42px 85px; margin: 0 auto; }
