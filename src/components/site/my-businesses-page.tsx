@@ -134,7 +134,7 @@ function BusinessAvatar({ business, size = "md" }: { business: ManagedBusiness; 
 }
 
 function displayPagePath(slug: string) {
-  return `${slug}.prooflynk.app`;
+  return getPublicProfileUrl(slug);
 }
 
 function BusinessListDropdown({
@@ -391,6 +391,24 @@ function managedToBusiness(draft: ManagedBusiness): Business {
   };
 }
 
+function managedToApiProfile(business: ManagedBusiness): BusinessApiProfile {
+  return {
+    id: business.id,
+    name: business.name,
+    username: business.slug,
+    bio: business.bio || null,
+    category: business.category || null,
+    logo_url: business.logoUrl || null,
+    cover_url: business.coverUrl || null,
+    email: business.email || null,
+    phone: business.phone || null,
+    address: business.location || null,
+    social_links: business.socialLinks ?? {},
+    theme: business.theme,
+    is_published: business.isPublished,
+  };
+}
+
 async function uploadLogoFile(file: File) {
   if (!file.type.startsWith("image/")) {
     throw new Error("Please choose an image file.");
@@ -575,7 +593,14 @@ export function MyBusinessesPage() {
     if (isDirty && !window.confirm("You have unsaved changes. Switch businesses anyway?")) {
       return;
     }
+    const nextBusiness = businesses.find((item) => item.id === id);
+    if (!nextBusiness) return;
+    const profile = managedToApiProfile(nextBusiness);
     setSelectedBusinessId(id);
+    setData((current) => ({
+      ...current,
+      business: toBusinessDraft(profile, current.business.tagline),
+    }));
     window.requestAnimationFrame(() => {
       detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -599,24 +624,7 @@ export function MyBusinessesPage() {
     setDraft(saved);
     setData((current) => ({
       ...current,
-      business: toBusinessDraft(
-        {
-          id: saved.id,
-          name: saved.name,
-          username: saved.slug,
-          bio: saved.bio || null,
-          category: saved.category || null,
-          logo_url: saved.logoUrl || null,
-          cover_url: saved.coverUrl || null,
-          email: saved.email || null,
-          phone: saved.phone || null,
-          address: saved.location || null,
-          social_links: saved.socialLinks ?? {},
-          theme: saved.theme,
-          is_published: saved.isPublished,
-        },
-        current.business.tagline,
-      ),
+      business: toBusinessDraft(managedToApiProfile(saved), current.business.tagline),
     }));
   };
 
@@ -647,7 +655,7 @@ export function MyBusinessesPage() {
     const nextDraft: ManagedBusiness = {
       ...draft,
       name: draft.name.trim(),
-      slug: draft.slug.trim().toLowerCase(),
+      slug: draft.slug.trim(),
       tagline: draft.tagline.trim().slice(0, HEADLINE_MAX),
       bio: draft.bio.trim(),
       category: draft.category.trim(),
@@ -678,6 +686,11 @@ export function MyBusinessesPage() {
       if (error instanceof ApiError && error.status === 401) {
         clearSession();
         navigate("/login", { replace: true });
+        return;
+      }
+      if (error instanceof ApiError && error.status === 409) {
+        setActiveTab("advanced");
+        notify("That username is already taken. Choose a different page slug and try again.", "error");
         return;
       }
       notify(error instanceof Error ? error.message : "Unable to save this business.", "error");
@@ -800,6 +813,14 @@ export function MyBusinessesPage() {
       if (error instanceof ApiError && error.status === 401) {
         clearSession();
         navigate("/login", { replace: true });
+        return;
+      }
+      if (error instanceof ApiError && error.status === 409) {
+        setFormErrors((current) => ({
+          ...current,
+          slug: "That page slug is already taken.",
+        }));
+        notify("That page slug is already taken. Choose a different page slug and try again.", "error");
         return;
       }
       notify(error instanceof Error ? error.message : "Unable to create this business.", "error");

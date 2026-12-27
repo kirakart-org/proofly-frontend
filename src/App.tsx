@@ -34,6 +34,7 @@ function ProtectedDashboard() {
 }
 
 function AppRoutes() {
+  const { openUpgradeModal } = useProofly();
   const location = useLocation();
   const path = location.pathname;
   const isAuth = ["/login", "/register", "/forgot-password", "/reset-password"].includes(path);
@@ -56,7 +57,7 @@ function AppRoutes() {
           </Route>
           <Route path=":section" element={<WorkspacePage />} />
         </Route>
-        <Route path="/p/:slug" element={<PublicProfilePage />} />
+        <Route path="/p/:slug" element={<PublicProfilePage onUpgrade={openUpgradeModal} />} />
         <Route path="*" element={<LandingPage />} />
       </Routes>
       {isAuth && (
@@ -77,7 +78,10 @@ export default function App() {
   if (subdomainUsername)
     return (
       <ThemeProvider>
-        <PublicProfilePage username={subdomainUsername} />
+        <PublicProfilePage
+          username={subdomainUsername}
+          onUpgrade={() => window.location.assign("https://prooflynk.app/app/billing")}
+        />
       </ThemeProvider>
     );
   const app = (

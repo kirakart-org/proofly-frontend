@@ -1,4 +1,4 @@
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, Lock, RotateCcw } from "lucide-react";
 import type { CSSProperties } from "react";
 
 function Sk({ className = "", style }: { className?: string; style?: CSSProperties }) {
@@ -85,6 +85,54 @@ export function PublicProfileError({
             <ArrowLeft size={16} aria-hidden="true" /> Back to Prooflynk
           </a>
         </div>
+      </main>
+    </div>
+  );
+}
+
+export function PublicProfileSubscriptionExpired({
+  homeUrl,
+  onRetry,
+  onUpgrade,
+}: {
+  homeUrl: string;
+  onRetry: () => void;
+  onUpgrade: () => void;
+}) {
+  const features = [
+    "Your professional business page",
+    "Portfolio and services",
+    "Client testimonials",
+    "Enquiries through WhatsApp",
+  ];
+
+  return (
+    <div className="pp pp-expired">
+      <main className="pp-expired-card" role="alert">
+        <section className="pp-expired-intro">
+          <span className="pp-expired-icon" aria-hidden="true"><Lock size={18} /></span>
+          <h1>Your plan has ended</h1>
+          <p>Your trial or subscription has expired. Upgrade to keep using Prooflynk.</p>
+          <div className="pp-expired-actions">
+            <button type="button" className="pp-expired-retry" onClick={onRetry}>
+              <RotateCcw size={15} aria-hidden="true" /> Try again
+            </button>
+            <a className="pp-expired-back" href={homeUrl}>
+              <ArrowLeft size={15} aria-hidden="true" /> Back to Prooflynk
+            </a>
+          </div>
+        </section>
+        <section className="pp-expired-offer">
+          <h2>Prooflynk Pro</h2>
+          <ul>
+            {features.map((feature) => (
+              <li key={feature}><Check size={15} aria-hidden="true" /> {feature}</li>
+            ))}
+          </ul>
+          <button type="button" className="pp-expired-upgrade" onClick={onUpgrade}>
+            Upgrade plan
+          </button>
+        </section>
       </main>
     </div>
   );

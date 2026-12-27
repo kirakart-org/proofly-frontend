@@ -162,13 +162,12 @@ function formatTime(value: string) {
   return Number.isNaN(date.getTime()) ? "Saved version" : date.toLocaleString();
 }
 
-function makeVersion(config: WebsiteConfig, business: Business, label: string): WebsiteVersion {
+function makeVersion(config: WebsiteConfig, label: string): WebsiteVersion {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     label,
     createdAt: new Date().toISOString(),
     config: structuredClone(config),
-    business: structuredClone(business),
   };
 }
 
@@ -572,21 +571,10 @@ export function WebsiteBuilder() {
       data.testimonials,
     );
     const loaded = loadWebsiteDraft(ownerId, fallback);
-    const savedContent = data.business.id !== undefined && loaded.editorContent?.business.id === data.business.id
-      ? loaded.editorContent
-      : null;
-    setBusinessDraft(savedContent?.business ?? data.business);
+    setBusinessDraft(data.business);
     setConfig(loaded.config);
     setVersions(loaded.versions);
     setStorageError(loaded.error);
-    if (savedContent) {
-      setData((current) => ({
-        ...current,
-        offerings: savedContent.offerings,
-        projects: savedContent.projects,
-        testimonials: savedContent.testimonials,
-      }));
-    }
     setInitialized(true);
   }, [
     businessStatus,
@@ -598,22 +586,16 @@ export function WebsiteBuilder() {
     data.testimonials,
     initialized,
     ownerId,
-    setData,
   ]);
 
   useEffect(() => {
     if (!initialized || storageError) return;
     try {
-      saveWebsiteDraft(ownerId, config, versions, {
-        business: businessDraft,
-        offerings: data.offerings,
-        projects: data.projects,
-        testimonials: data.testimonials,
-      });
+      saveWebsiteDraft(ownerId, config, versions);
     } catch (error) {
       setStorageError(error instanceof Error ? error.message : "Could not save your website draft locally.");
     }
-  }, [businessDraft, config, data.offerings, data.projects, data.testimonials, initialized, ownerId, storageError, versions]);
+  }, [config, initialized, ownerId, storageError, versions]);
 
   const applyDraft = useCallback((next: DraftSnapshot) => {
     setUndoStack((current) => [...current.slice(-29), {
@@ -767,7 +749,7 @@ export function WebsiteBuilder() {
       }
       setData((current) => ({ ...current, business: savedBusiness }));
       setBusinessDraft(savedBusiness);
-      const version = makeVersion(config, savedBusiness, publish ? "Published website" : "Saved website");
+      const version = makeVersion(config, publish ? "Published website" : "Saved website");
       setVersions((current) => [version, ...current].slice(0, 20));
       setStorageError("");
       notify(
@@ -811,15 +793,15 @@ export function WebsiteBuilder() {
   };
 
   const saveVersion = () => {
-    const version = makeVersion(config, businessDraft, "Manual save");
+    const version = makeVersion(config, "Manual save");
     setVersions((current) => [version, ...current].slice(0, 20));
     setStorageError("");
     notify("Website version saved.", "success");
   };
 
   const restoreVersion = (version: WebsiteVersion) => {
-    applyDraft({ ...currentSnapshot, business: version.business, config: version.config });
-    notify("Version restored to the editor. Save to publish these changes.", "success");
+    applyDraft({ ...currentSnapshot, config: version.config });
+    notify("Design version restored to the editor.", "success");
   };
 
   const loadGeneratedWebsite = (aiWebsiteJson: unknown, prompt: string) => {
@@ -1500,7 +1482,7 @@ export function WebsiteBuilder() {
                 ) : versions.map((version) => (
                   <article key={version.id} className="website-builder-version">
                     <div className="website-builder-version-icon"><History size={16} /></div>
-                    <div><strong>{version.label}</strong><span>{formatTime(version.createdAt)} · {version.business.name || "Untitled business"}</span></div>
+                    <div><strong>{version.label}</strong><span>{formatTime(version.createdAt)}</span></div>
                     <Button size="sm" variant="outline" onClick={() => restoreVersion(version)}>Restore</Button>
                   </article>
                 ))}

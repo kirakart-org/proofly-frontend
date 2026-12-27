@@ -217,7 +217,7 @@ test("maps flat generated_content and combines products and services in editor o
   );
 });
 
-test("restores generated editor content and product images from the saved draft", () => {
+test("ignores and removes legacy API-backed editor content from browser storage", () => {
   const storage = new Map<string, string>();
   const originalWindow = globalThis.window;
   Object.defineProperty(globalThis, "window", {
@@ -235,29 +235,31 @@ test("restores generated editor content and product images from the saved draft"
     assert.equal(mapped.ok, true);
     if (!mapped.ok) return;
     const draft = mapped.draft;
-    saveWebsiteDraft("user-7", draft.config, [], {
-      business: draft.business,
-      offerings: draft.offerings,
-      projects: draft.projects,
-      testimonials: draft.testimonials,
-    });
+    storage.set(
+      "prooflynk:website-builder:user-7",
+      JSON.stringify({
+        config: draft.config,
+        versions: [],
+        editorContent: {
+          business: draft.business,
+          offerings: draft.offerings,
+          projects: draft.projects,
+          testimonials: draft.testimonials,
+        },
+      }),
+    );
 
     const restored = loadWebsiteDraft(
       "user-7",
       createWebsiteConfig(currentSite().business, [], [], []),
     );
     assert.equal(restored.error, "");
-    assert.deepEqual(
-      restored.editorContent,
-      JSON.parse(JSON.stringify({
-        business: draft.business,
-        offerings: draft.offerings,
-        projects: draft.projects,
-        testimonials: draft.testimonials,
-      })),
-    );
-    assert.equal(restored.editorContent?.offerings[0]?.image, "https://cdn.example.com/sunday-bouquet.jpg");
+    assert.equal("editorContent" in restored, false);
     assert.equal(restored.config.seoTitle, "Bloom & Root | Local Florist");
+
+    saveWebsiteDraft("user-7", restored.config, restored.versions);
+    const saved = JSON.parse(storage.get("prooflynk:website-builder:user-7") ?? "{}") as Record<string, unknown>;
+    assert.equal("editorContent" in saved, false);
   } finally {
     Object.defineProperty(globalThis, "window", {
       configurable: true,
