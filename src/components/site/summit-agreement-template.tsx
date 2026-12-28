@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./landing-page-template.css";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Volume2, VolumeX } from "lucide-react";
 import { BrandLogo } from "./brand-logo";
 import { LandingAiHero } from "./landing-ai-hero";
 import { LandingHeroScene } from "./landing-hero-scene";
@@ -124,6 +125,8 @@ export type SttCta = {
   primary: string;
   secondary: string;
   photo: SttPhoto | null;
+  videoSrc?: string;
+  showCopy?: boolean;
   flags: boolean;
 };
 export type SttFooter = {
@@ -3994,6 +3997,8 @@ export default function SummitTeamsTemplate(
   const [waitlist, setWaitlist] = React.useState(false);
   const [menu, setMenu] = React.useState(false);
   const [current, setCurrent] = React.useState("top" as SttSection);
+  const [ctaVideoMuted, setCtaVideoMuted] = React.useState(true);
+  const ctaVideoRef = React.useRef<HTMLVideoElement | null>(null);
   const rootRef = React.useRef(null as HTMLDivElement | null);
   const navRef = React.useRef(null as HTMLDivElement | null);
   const scrollerRef = React.useRef(null as HTMLElement | Window | null);
@@ -4563,29 +4568,63 @@ export default function SummitTeamsTemplate(
             <div className="stt-cta-media">
               <Photo photo={cta.photo} tone="night" seed={11} />
               <LandingHeroScene variant="cta" />
+              {cta.videoSrc && (
+                <video
+                  className="stt-cta-video"
+                  ref={ctaVideoRef}
+                  src={cta.videoSrc}
+                  autoPlay={!reduced}
+                  muted={ctaVideoMuted}
+                  loop
+                  playsInline
+                  disablePictureInPicture
+                  controlsList="nodownload noplaybackrate noremoteplayback nofullscreen"
+                  preload="metadata"
+                  aria-label="Prooflynk product demo"
+                  onContextMenu={(event) => event.preventDefault()}
+                />
+              )}
             </div>
             {cta.flags && <PrayerFlags />}
             <div className="stt-cta-shade" aria-hidden="true" />
-            <div className="stt-cta-copy">
-              <h2 id={uid + "-cta-t"}>{cta.title}</h2>
-              <p>{cta.text}</p>
-              <div className="stt-cta-btns">
-                <button
-                  type="button"
-                  className="stt-btn stt-btn-dark"
-                  onClick={() => navigate("/register")}
-                >
-                  {cta.primary}
-                </button>
-                <button
-                  type="button"
-                  className="stt-btn stt-btn-light"
-                  onClick={() => onCta && onCta("secondary")}
-                >
-                  {cta.secondary}
-                </button>
+            {cta.videoSrc && (
+              <button
+                type="button"
+                className="stt-cta-audio-toggle"
+                aria-label={ctaVideoMuted ? "Unmute demo video" : "Mute demo video"}
+                aria-pressed={!ctaVideoMuted}
+                onClick={() => {
+                  const video = ctaVideoRef.current;
+                  if (!video) return;
+                  video.muted = !video.muted;
+                  setCtaVideoMuted(video.muted);
+                }}
+              >
+                {ctaVideoMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              </button>
+            )}
+            {cta.showCopy !== false && (
+              <div className="stt-cta-copy">
+                <h2 id={uid + "-cta-t"}>{cta.title}</h2>
+                <p>{cta.text}</p>
+                <div className="stt-cta-btns">
+                  <button
+                    type="button"
+                    className="stt-btn stt-btn-dark"
+                    onClick={() => navigate("/register")}
+                  >
+                    {cta.primary}
+                  </button>
+                  <button
+                    type="button"
+                    className="stt-btn stt-btn-light"
+                    onClick={() => onCta && onCta("secondary")}
+                  >
+                    {cta.secondary}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </section>
       </main>

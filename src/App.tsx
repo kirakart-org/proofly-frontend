@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ProoflyProvider, useProofly } from "./hooks/use-proofly";
 import { ThemeProvider } from "./hooks/use-theme";
@@ -12,6 +13,8 @@ import { AuthBookLayout } from "./components/site/auth-book-layout";
 import LandingPage from "./components/site/landing-page";
 import { PlanLimitUpgradeDialog } from "./components/site/plan-limit-upgrade-dialog";
 import { GoogleOAuthProvider } from "@react-oauth/google";
+
+const StudioPage = lazy(() => import("./studio/ExperimentalStudioPage"));
 
 function ProtectedDashboard() {
   const { isAuthenticated, isAuthLoading, authRestoreError } = useProofly();
@@ -52,11 +55,20 @@ function AppRoutes() {
         <Route path="/app" element={<ProtectedDashboard />}>
           <Route index element={<WorkspacePage section="overview" />} />
           <Route path="builder">
-            <Route index element={<WebsiteBuilder />} />
-            <Route path=":projectId" element={<Navigate to="/app/builder" replace />} />
+            <Route
+              index
+              element={
+                <Suspense fallback={<div className="auth-restore-state" role="status">Loading studio...</div>}>
+                  <StudioPage />
+                </Suspense>
+              }
+            />
+            <Route path="legacy" element={<WebsiteBuilder />} />
+            <Route path=":projectId" element={<Navigate to="/app/builder/legacy" replace />} />
           </Route>
           <Route path=":section" element={<WorkspacePage />} />
         </Route>
+        <Route path="/studio/experimental" element={<Navigate to="/app/builder" replace />} />
         <Route path="/p/:slug" element={<PublicProfilePage onUpgrade={openUpgradeModal} />} />
         <Route path="*" element={<LandingPage />} />
       </Routes>
