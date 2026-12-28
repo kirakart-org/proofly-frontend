@@ -1,0 +1,167 @@
+{
+  "root": {
+    "props": {
+      "title": "Green Basket",
+      "description": "Fresh groceries delivered across Pune.",
+      "palette": "coastal",
+      "accent": "",
+      "typography": "modern",
+      "corners": "soft",
+      "density": "regular",
+      "imageStyle": "natural",
+      "layoutWidth": "standard"
+    }
+  },
+  "content": [
+    {
+      "type": "Navbar",
+      "props": {
+        "variant": "classic",
+        "tone": "base",
+        "spacing": "regular",
+        "anchor": "top",
+        "brand": "Green Basket",
+        "announcement": "",
+        "links": [
+          {
+            "label": "Products",
+            "href": "#products"
+          },
+          {
+            "label": "Contact",
+            "href": "#contact"
+          }
+        ],
+        "cta": {
+          "label": "Contact us",
+          "href": "#contact"
+        },
+        "sticky": true,
+        "id": "Navbar-navbar"
+      }
+    },
+    {
+      "type": "Hero",
+      "props": {
+        "variant": "split",
+        "tone": "base",
+        "spacing": "regular",
+        "anchor": "home",
+        "eyebrow": "Grocery",
+        "title": "Green Basket",
+        "emphasis": "",
+        "description": "Fresh groceries delivered across Pune.",
+        "primaryCta": {
+          "label": "",
+          "href": ""
+        },
+        "secondaryCta": {
+          "label": "",
+          "href": ""
+        },
+        "image": "https://cdn.prooflynk.test/gb-cover.jpg",
+        "imageAlt": "Green Basket",
+        "badge": "",
+        "highlights": [],
+        "id": "Hero-hero"
+      }
+    },
+    {
+      "type": "ProductGrid",
+      "props": {
+        "variant": "three-column",
+        "tone": "muted",
+        "spacing": "regular",
+        "anchor": "products",
+        "eyebrow": "",
+        "title": "Our Products",
+        "description": "",
+        "columns": "3",
+        "products": [
+          {
+            "name": "Fresh Apples",
+            "description": "Himachal apples, 1 kg.",
+            "price": "₹149",
+            "tag": "Fruits",
+            "image": "https://cdn.prooflynk.test/apples.jpg"
+          },
+          {
+            "name": "Basmati Rice",
+            "description": "Aged basmati, 5 kg.",
+            "price": "₹640",
+            "tag": "Staples",
+            "image": "https://cdn.prooflynk.test/rice.jpg"
+          },
+          {
+            "name": "Paneer",
+            "description": "Fresh paneer, 200 g.",
+            "price": "₹90",
+            "tag": "Dairy",
+            "image": ""
+          }
+        ],
+        "cta": {
+          "label": "",
+          "href": ""
+        },
+        "id": "ProductGrid-products"
+      }
+    },
+    {
+      "type": "ContactSection",
+      "props": {
+        "variant": "centered",
+        "tone": "base",
+        "spacing": "regular",
+        "anchor": "contact",
+        "eyebrow": "",
+        "title": "Contact",
+        "description": "",
+        "address": "Baner, Pune",
+        "phone": "+91 98220 45678",
+        "email": "orders@greenbasket.in",
+        "hours": "",
+        "image": "",
+        "showForm": false,
+        "submitLabel": "",
+        "id": "ContactSection-contact"
+      }
+    },
+    {
+      "type": "Footer",
+      "props": {
+        "variant": "columns",
+        "tone": "inverse",
+        "spacing": "compact",
+        "anchor": "footer",
+        "brand": "Green Basket",
+        "tagline": "Fresh groceries delivered across Pune.",
+        "linksTitle": "Navigate",
+        "links": [
+          {
+            "label": "Home",
+            "href": "#home"
+          },
+          {
+            "label": "Products",
+            "href": "#products"
+          },
+          {
+            "label": "Contact",
+            "href": "#contact"
+          }
+        ],
+        "socials": [
+          {
+            "label": "Instagram",
+            "href": "https://instagram.com/greenbasket"
+          }
+        ],
+        "copyright": "© Green Basket",
+        "showNewsletter": false,
+        "id": "Footer-footer"
+      }
+    }
+  ],
+  "zones": {}
+}

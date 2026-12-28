@@ -3,34 +3,40 @@ import { LandingHeroScene } from "./landing-hero-scene";
 import { LandingButton } from "./landing-button";
 
 const DEFAULT_PROMPT =
-  "I'm a wedding photographer in Chennai. I want to showcase my photography portfolio, packages, and customer reviews.";
+  "Create a warm editorial website for The Daily Crumb, an artisan bakery. Use a cream background, dark brown text, rust accents, elegant serif typography, and a croissant hero image. Include the headline 'Baked slowly, shared daily.', a menu for sourdough and pastries, our bakery story, customer reviews, opening hours, and a contact section.";
 
 const CHIPS = [
   {
     id: "photographer",
-    label: "Photographer",
+    label: "Photography",
+    prompt:
+      "Create a cinematic photography studio website for Noa Varga. Use a dark noir palette, elegant serif typography, and a dramatic canyon photograph as the fullscreen hero. Include the headline 'Light, held for a moment', portfolio, about, commissions, and contact sections, plus a book a session button.",
+    previewTitle: "Light, held",
+    previewText:
+      "Quiet, cinematic photographs of wild places and the people who move through them.",
+    previewImage:
+      "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1400&q=85",
+  },
+  {
+    id: "bakery",
+    label: "Bakery",
     prompt: DEFAULT_PROMPT,
-    previewTitle: "Wedding photography in Chennai",
+    previewTitle: "Bread made",
     previewText:
-      "Recent work, packages and reviews. Send an enquiry to check availability.",
+      "Stone-milled heritage grains, a forty-year starter and a wood-fired oven.",
+    previewImage:
+      "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1400&q=85",
   },
   {
-    id: "designer",
-    label: "Designer",
+    id: "agency",
+    label: "Digital agency",
     prompt:
-      "I'm a freelance designer. I want a website that shows my portfolio, services, and a simple way for clients to get in touch.",
-    previewTitle: "Independent design studio",
+      "Create a bold digital agency website for Volt. Use a clean white grid, oversized black typography, electric blue accents, and rounded call-to-action buttons. Include strategy, design and engineering services, selected work, studio, and reviews.",
+    previewTitle: "Digital products",
     previewText:
-      "Selected work, services and availability. Send a note to start a project.",
-  },
-  {
-    id: "cafe",
-    label: "Café",
-    prompt:
-      "I run a neighbourhood café. I want a website with our menu, location, opening hours, and a way for customers to contact us.",
-    previewTitle: "Neighbourhood café",
-    previewText:
-      "Menu highlights, hours and location. Send a message or drop by.",
+      "We partner with ambitious teams to design, build and launch brands and products people actually love using.",
+    previewImage:
+      "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1400&q=85",
   },
 ] as const;
 
@@ -193,24 +199,80 @@ export function LandingAiHero({
               <i />
               <i />
             </span>
-            <span>lumora-studios.prooflynk.app</span>
+            <span>
+              {chip === "photographer"
+                ? "noa-varga.prooflynk.app"
+                : chip === "bakery"
+                  ? "hearth-and-grain.prooflynk.app"
+                  : "volt.prooflynk.app"}
+            </span>
             <span className="stt-hero-ai-example">Example</span>
           </figcaption>
-          <div className="stt-hero-ai-preview-body">
-            <div className="stt-hero-ai-preview-copy">
-              <h2>{active.previewTitle}</h2>
-              <p>{active.previewText}</p>
-              <LandingButton
-                variant="primary"
-                asChild
-                showArrow
-                className="mt-[22px]"
-              >
-                <span>Get in touch</span>
-              </LandingButton>
+          {chip === "photographer" && (
+            <div
+              className="stt-example stt-example-photo"
+              style={{ backgroundImage: `url("${active.previewImage}")` }}
+            >
+              <nav className="stt-example-photo-nav" aria-label="Example navigation">
+                <b>Noa Varga</b>
+                <div><span>Portfolio</span><span>About</span><span>Commissions</span><span>Contact</span></div>
+                <button type="button">Book a session</button>
+              </nav>
+              <div className="stt-example-photo-copy">
+                <p>Landscape &amp; portrait photographer</p>
+                <h2>Light, held<br /><em>for a moment</em></h2>
+                <span>{active.previewText}</span>
+                <div><button type="button" className="stt-example-gold">View portfolio →</button><button type="button" className="stt-example-outline">Commission a shoot</button></div>
+              </div>
+              <div className="stt-example-photo-stats">
+                <div><b>14</b><span>Countries</span></div>
+                <div><b>220+</b><span>Commissions</span></div>
+                <div><b>9</b><span>Exhibitions</span></div>
+              </div>
             </div>
-            <div className="stt-hero-ai-preview-visual" aria-hidden="true" />
-          </div>
+          )}
+          {chip === "bakery" && (
+            <div className="stt-example stt-example-bakery">
+              <nav className="stt-example-bakery-nav" aria-label="Example navigation">
+                <div><span>Our craft</span><span>The bread</span></div>
+                <b>Hearth &amp; Grain</b>
+                <div><span>Journal</span><span>Visit</span><button type="button">Reserve</button></div>
+              </nav>
+              <div className="stt-example-bakery-rule"><span>Issue no. 12 · Autumn</span><span>Baked by hand since 1986</span></div>
+              <div className="stt-example-bakery-main">
+                <div className="stt-example-bakery-copy">
+                  <h2>Bread made<br /><em>the slow way.</em></h2>
+                  <p>{active.previewText}</p>
+                </div>
+                <div
+                  className="stt-example-bakery-image"
+                  style={{ backgroundImage: `url("${active.previewImage}")` }}
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+          )}
+          {chip === "agency" && (
+            <div className="stt-example stt-example-agency">
+              <div className="stt-example-agency-announce">✦ Two project slots open for Q1 · Book your discovery call</div>
+              <nav className="stt-example-agency-nav" aria-label="Example navigation">
+                <b>volt.</b>
+                <div><span>Services</span><span>Work</span><span>Studio</span><span>Reviews</span></div>
+                <button type="button">Start a project</button>
+              </nav>
+              <div className="stt-example-agency-grid">
+                <div className="stt-example-agency-tag">● Strategy · Design · Engineering</div>
+                <h2>Digital products<br />that <em>move markets</em></h2>
+                <p>{active.previewText}</p>
+                <div><button type="button" className="stt-example-agency-primary">Start a project →</button><button type="button" className="stt-example-agency-outline">See our work</button></div>
+                <div
+                  className="stt-example-agency-gradient"
+                  style={{ backgroundImage: `url("${active.previewImage}")` }}
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+          )}
         </div>
       </figure>
     </section>

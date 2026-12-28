@@ -22,6 +22,7 @@ import type {
   SttUser,
 } from "./summit-agreement-template";
 import background from "../../assets/background.png";
+import demoVideo from "../../assets/video/prooflynk-demo.mp4";
 
 const bg = (focus = "68% 38%") => ({
   src: background,
@@ -499,6 +500,8 @@ const cta: SttCta = {
   primary: "Create your free page",
   secondary: "See how it works",
   photo: bg("70% 55%"),
+  videoSrc: demoVideo,
+  showCopy: false,
   flags: false,
 };
 

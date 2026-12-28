@@ -1185,6 +1185,9 @@ export function WebsiteBuilder() {
           <span className={`website-builder-status${businessDraft.isPublished ? " is-live" : ""}`}>
             {businessDraft.isPublished ? "Live" : "Draft"}
           </span>
+          <Link to="/app/builder" className="website-builder-studio-link" aria-label="Open new Studio" title="Open the new Studio">
+            <Sparkles size={14} /> <span>New Studio</span>
+          </Link>
         </div>
         <div className="website-builder-device-picker" role="group" aria-label="Preview device">
           {([
