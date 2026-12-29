@@ -42,7 +42,7 @@ function findPlanLimitDetails(value, depth = 0) {
   }
 
   if (typeof value !== "object") return null;
-  if (value.code === "PLAN_LIMIT_REACHED") {
+  if (value.code === "PLAN_LIMIT_REACHED" || value.code === "BUSINESS_LIMIT_REACHED") {
     return {
       code: value.code,
       message:
@@ -81,13 +81,14 @@ async function readResponse(response) {
     if (planLimitDetails) onPlanLimitReached(planLimitDetails);
     const message =
       planLimitDetails?.message ??
+      (details && typeof details === "object" && typeof details.message === "string" ? details.message : null) ??
       responseData?.message ??
       (typeof details === "string"
         ? details
         : Array.isArray(details)
           ? details.map((item) => item?.msg ?? "Check the information you entered.").join(" ")
           : details
-            ? JSON.stringify(details)
+            ? "The request could not be completed."
             : response.statusText);
     throw new ApiError(
       message || `Request failed with status ${response.status}.`,

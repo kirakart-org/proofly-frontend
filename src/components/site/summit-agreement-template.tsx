@@ -4289,24 +4289,27 @@ export default function SummitTeamsTemplate(
             scrub: 0.6,
           },
         });
+        const hasVideo = Boolean(card.querySelector(".stt-cta-video"));
         tl.fromTo(
           card,
           { clipPath: "inset(10% 16% 10% 16% round 48px)" },
           { clipPath: "inset(0% 0% 0% 0% round 28px)", ease: "none" },
           0,
-        )
-          .fromTo(
+        );
+        if (!hasVideo) {
+          tl.fromTo(
             q(".stt-cta-media"),
             { scale: 1.3 },
             { scale: 1, ease: "none" },
             0,
-          )
-          .fromTo(
-            q(".stt-flag-string"),
-            { y: -80 },
-            { y: 0, ease: "none", stagger: 0.1 },
-            0,
           );
+        }
+        tl.fromTo(
+          q(".stt-flag-string"),
+          { y: -80 },
+          { y: 0, ease: "none", stagger: 0.1 },
+          0,
+        );
         root.querySelectorAll(".stt-flag-line").forEach((line) => {
           const len = (line as SVGPathElement).getTotalLength();
           gsap.fromTo(
@@ -4564,7 +4567,7 @@ export default function SummitTeamsTemplate(
         />
 
         <section className="stt-sec stt-cta" aria-labelledby={uid + "-cta-t"}>
-          <div className="stt-cta-card">
+          <div className={`stt-cta-card${cta.videoSrc ? " stt-cta-card--video" : ""}`}>
             <div className="stt-cta-media">
               <Photo photo={cta.photo} tone="night" seed={11} />
               <LandingHeroScene variant="cta" />

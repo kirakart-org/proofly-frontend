@@ -1,13 +1,12 @@
 import { useRef, useState } from "react";
 import type { Plugin } from "@puckeditor/core";
-import { Braces, Download, FileUp, History, Palette, Sparkles } from "lucide-react";
+import { Braces, Download, FileUp, History, Palette } from "lucide-react";
 import { describeLibrary, normalizeStudioData } from "../data/document";
 import { corners, defaultTheme, densities, imageStyles, layoutWidths, typographies, type SiteTheme } from "../design/theme";
 import type { StudioConfig, StudioData } from "../library/config";
 import { PaletteSwatches } from "../library/fields";
 import { defaultRootProps, optionsOf, type SiteRootProps } from "../library/root";
 import { studioTemplates } from "../templates";
-import { GeneratePanel } from "./GeneratePanel";
 import { StudioLink } from "./StudioLink";
 import { useStudioPuck, useStudioSession } from "./use-studio";
 
@@ -143,11 +142,9 @@ function ProjectPanel() {
   );
 }
 
-export function createStudioPlugins(withGeneration = false): Plugin<StudioConfig>[] {
-  const plugins: Plugin<StudioConfig>[] = [
+export function createStudioPlugins(_withGeneration = false): Plugin<StudioConfig>[] {
+  return [
     { name: "design", label: "Design", icon: <Palette />, render: DesignPanel },
     { name: "project", label: "Project", icon: <Braces />, render: ProjectPanel },
   ];
-  if (withGeneration) plugins.push({ name: "generate", label: "AI", icon: <Sparkles />, render: GeneratePanel });
-  return plugins;
 }

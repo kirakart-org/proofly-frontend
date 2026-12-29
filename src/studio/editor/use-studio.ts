@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { createUsePuck, type Viewport } from "@puckeditor/core";
 import type { StudioConfig, StudioData } from "../library/config";
+import type { StudioPublishState } from "../data/publishing";
 import type { StudioGeneration } from "./use-generation";
 
 export const useStudioPuck = createUsePuck<StudioConfig>();
@@ -16,9 +17,20 @@ export const studioViewports: (Viewport & { id: "desktop" | "tablet" | "mobile";
 export type StudioSession = {
   savedAt: string | null;
   dirty: boolean;
-  save: (data: StudioData) => void;
+  published: boolean;
+  publishState: StudioPublishState;
+  publicUrl: string;
+  busy: boolean;
+  conflict: boolean;
+  legacyAvailable: boolean;
+  save: (data: StudioData) => Promise<void>;
+  publish: (data: StudioData) => Promise<void>;
+  unpublish: () => Promise<void>;
+  reloadLatest: () => Promise<void>;
+  businessId: number | null;
   notify: (message: string) => void;
   generation: StudioGeneration | null;
+  onCreateNewWebsite?: () => void;
 };
 
 export const StudioSessionContext = createContext<StudioSession | null>(null);

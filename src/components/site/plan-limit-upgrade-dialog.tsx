@@ -174,15 +174,19 @@ export function PlanLimitUpgradeDialog() {
               {isProPortfolioLimit
                 ? "Pro includes unlimited projects"
                 : isPlanLimitOpen
-                  ? "Make room for what’s next"
+                  ? planLimitPrompt?.code === "BUSINESS_LIMIT_REACHED"
+                    ? "You've reached your business limit."
+                    : "You've reached a limit on your current plan."
                   : "Choose the plan that fits your work"}
             </DialogTitle>
             <DialogDescription className="plan-limit-description">
               {isProPortfolioLimit
                 ? "Your Pro plan includes unlimited portfolio projects. The portfolio service returned a limit that does not apply to your plan."
                 : isPlanLimitOpen
-                  ? planLimitPrompt?.message ??
-                    "You’ve reached the limit for your current plan. Choose a plan to keep growing."
+                  ? planLimitPrompt?.limit != null
+                    ? `Your current plan supports ${planLimitPrompt.limit} ${planLimitPrompt.code === "BUSINESS_LIMIT_REACHED" ? "businesses" : "items of this type"}. ${planLimitPrompt.upgrade_plan ? `Upgrade to ${planLimitPrompt.upgrade_plan === "business" ? "Business" : "Pro"} to add more.` : "Manage your subscription to continue."}`
+                    : planLimitPrompt?.message ??
+                      "You’ve reached the limit for your current plan. Choose a plan to keep growing."
                   : "Upgrade your workspace with a monthly Pro or Business subscription."}
             </DialogDescription>
           </DialogHeader>

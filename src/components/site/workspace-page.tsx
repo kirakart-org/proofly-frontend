@@ -37,6 +37,8 @@ import { api, ApiError } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
 import { readImageAsDataUrl } from "../../lib/utils";
 import { getPublicProfileUrl } from "../../lib/public-profile";
+import { PlanUsageNote } from "./plan-usage-note";
+import { WebsitePreview } from "./website-preview";
 import {
   DEFAULT_CURRENCY,
   formatCurrencyPrice,
@@ -1134,14 +1136,17 @@ function OverviewPage() {
                   {copiedPageLink ? "Copied" : "Copy"}
                 </Button>
               </div>
-              <div className="published-preview-panel" aria-hidden="true">
-                <div className="published-preview-cover" />
+              <div className="published-preview-panel">
+                <WebsitePreview
+                  businessId={typeof businessId === "number" ? businessId : null}
+                  title={businessName}
+                />
                 <strong>{businessName}</strong>
-                <small>Live preview</small>
+                <small>Website builder preview</small>
               </div>
               <div className="published-actions">
                 <Button asChild variant="outline">
-                  <a href={`${pageUrl}?preview=1`} target="_blank" rel="noreferrer">
+                  <a href={typeof businessId === "number" ? `/studio/preview?business=${businessId}` : pageUrl} target="_blank" rel="noreferrer">
                     <Eye size={14} /> Preview
                   </a>
                 </Button>
@@ -1188,10 +1193,17 @@ function OverviewPage() {
                     </div>
                   )}
                 </div>
-                <Button asChild>
-                  <Link to="/app/business">
-                    <Pencil size={14} /> Edit page
-                  </Link>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    if (typeof businessId !== "number") {
+                      navigate("/app/business");
+                      return;
+                    }
+                    navigate(`/app/builder?business=${businessId}`);
+                  }}
+                >
+                  <Pencil size={14} /> Edit page
                 </Button>
               </div>
             </CardContent>
@@ -2063,6 +2075,7 @@ function OfferingsPage() {
   return (
     <div className="page-stack">
       <PageHeading eyebrow="WHAT YOU OFFER" title="Products & services" description="Make it easy for clients to understand what you do and how to get started." action={<Button onClick={openNew}><Plus size={16} /> Add an offering</Button>} />
+      <PlanUsageNote resource="products" />
       {productStatus === "loading" && <ProductGridSkeleton />}
       {productStatus === "missing" && <p className="product-message product-error" role="status">Save a business profile before managing products and services.</p>}
       {productStatus === "error" && (
@@ -2293,6 +2306,7 @@ function PortfolioPage() {
         description="A few good examples can say more than a thousand words."
         action={<Button onClick={openNew} disabled={!hasBusinessId || listStatus === "loading"}><Plus size={16} /> Add project</Button>}
       />
+      <PlanUsageNote resource="portfolio" />
       {successMessage && <p className="portfolio-message portfolio-success" role="status">{successMessage}</p>}
       {errorMessage && listStatus !== "error" && <p className="portfolio-message portfolio-error" role="alert">{errorMessage}</p>}
       {listStatus === "loading" && <PortfolioGridSkeleton />}
@@ -2519,6 +2533,7 @@ function TestimonialsPage() {
         description="The things clients say about working with you matter. Give them a place to live."
         action={<Button onClick={openNew} disabled={!hasBusinessId || listStatus === "loading"}><Plus size={16} /> Add testimonial</Button>}
       />
+      <PlanUsageNote resource="testimonials" />
       {listStatus === "loading" && <TestimonialGridSkeleton />}
       {listStatus === "missing" && <p className="testimonial-message testimonial-error" role="status">Save a business profile before managing testimonials.</p>}
       {listStatus === "error" && (
