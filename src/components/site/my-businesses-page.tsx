@@ -3,10 +3,8 @@ import {
   BriefcaseBusiness,
   Camera,
   ExternalLink,
-  Eye,
   ChevronDown,
   Link2,
-  MoreHorizontal,
   Plus,
   Search,
   Sparkles,
@@ -33,6 +31,8 @@ import {
   type BusinessApiProfile,
 } from "../../lib/business-profile";
 import { getPublicProfileUrl } from "../../lib/public-profile";
+import { Switch } from "../ui/switch";
+import { PlanUsageNote } from "./plan-usage-note";
 import type { Business } from "../../types";
 import {
   BUSINESS_CATEGORIES,
@@ -434,13 +434,13 @@ export function MyBusinessesPage() {
   const navigate = useNavigate();
   const businessId = data.business.id;
   const detailRef = useRef<HTMLElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const [businesses, setBusinesses] = useState<ManagedBusiness[]>([]);
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
   const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error" | "empty">("loading");
   const [loadError, setLoadError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<ManagedBusiness>(() => createEmptyManagedBusiness({ createdAt: "" }));
   const [activeTab, setActiveTab] = useState<EditorTab>("details");
@@ -450,7 +450,6 @@ export function MyBusinessesPage() {
   const [newBusiness, setNewBusiness] = useState<NewBusinessForm>(EMPTY_NEW_BUSINESS);
   const [formErrors, setFormErrors] = useState<Partial<Record<keyof NewBusinessForm, string>>>({});
   const [slugTouched, setSlugTouched] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
 
   const selected = businesses.find((item) => item.id === selectedBusinessId) ?? null;
 
@@ -565,19 +564,7 @@ export function MyBusinessesPage() {
     if (!selected) return;
     setDraft({ ...selected });
     setActiveTab("details");
-    setMenuOpen(false);
   }, [selected]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [menuOpen]);
 
   const isDirty = selected ? JSON.stringify(draft) !== JSON.stringify(selected) : false;
 
@@ -626,6 +613,28 @@ export function MyBusinessesPage() {
       ...current,
       business: toBusinessDraft(managedToApiProfile(saved), current.business.tagline),
     }));
+  };
+
+  const togglePublished = async () => {
+    if (typeof draft.id !== "number" || publishing) return;
+    const nextPublished = !draft.isPublished;
+    setPublishing(true);
+    try {
+      const response = unwrapBusinessApiProfile(
+        await api.put(`/business/${draft.id}`, { is_published: nextPublished }),
+      );
+      if (!isBusinessApiProfile(response) || response.is_published !== nextPublished) {
+        throw new Error("The publish status was not confirmed by the server.");
+      }
+      const saved = toManagedBusiness(response, { pageViews: draft.pageViews, enquiries: draft.enquiries });
+      rememberBusiness(saved);
+      setDraft((current) => ({ ...current, isPublished: saved.isPublished }));
+      notify(saved.isPublished ? "Website published." : "Website saved as draft.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Unable to update publication status.", "error");
+    } finally {
+      setPublishing(false);
+    }
   };
 
   const handleSave = async (event: FormEvent) => {
@@ -936,6 +945,7 @@ export function MyBusinessesPage() {
             </div>
           )}
         </div>
+        <PlanUsageNote resource="businesses" />
         <button type="button" className="mb-add-dashed" onClick={openAddModal}>
           <Plus size={16} /> Add another business
         </button>
@@ -978,53 +988,22 @@ export function MyBusinessesPage() {
                 </div>
               </div>
               <div className="mb-detail-actions">
-                {previewUrl ? (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={previewUrl} target="_blank" rel="noreferrer">
-                      <Eye size={14} /> Preview
-                    </a>
-                  </Button>
-                ) : (
-                  <Button type="button" variant="outline" size="sm" disabled>
-                    <Eye size={14} /> Preview
-                  </Button>
-                )}
-                <Button asChild size="sm">
-                  <Link to="/app/builder">
-                    Open builder <ExternalLink size={14} />
-                  </Link>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => navigate(`/app/builder?business=${draft.id}`)}
+                >
+                  Open builder <ExternalLink size={14} />
                 </Button>
-                <div className="mb-more-menu" ref={menuRef}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="More actions"
-                    aria-expanded={menuOpen}
-                    onClick={() => setMenuOpen((open) => !open)}
-                  >
-                    <MoreHorizontal size={16} />
-                  </Button>
-                  {menuOpen && (
-                    <div className="mb-more-dropdown" role="menu">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          changeDraft("isPublished", !draft.isPublished);
-                          setMenuOpen(false);
-                        }}
-                      >
-                        {draft.isPublished ? "Unpublish page" : "Publish page"}
-                      </button>
-                      {previewUrl && (
-                        <a href={previewUrl} target="_blank" rel="noreferrer" role="menuitem">
-                          View live page
-                        </a>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <label className="publish-switch">
+                  <span>{draft.isPublished ? "Published" : "Draft"}</span>
+                  <Switch
+                    checked={draft.isPublished}
+                    disabled={publishing}
+                    aria-label={draft.isPublished ? "Published" : "Draft"}
+                    onCheckedChange={() => void togglePublished()}
+                  />
+                </label>
               </div>
             </header>
 

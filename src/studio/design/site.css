@@ -246,6 +246,25 @@
   border-color: var(--s-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-accent) 18%, transparent);
 }
+.pl-site .pl-enquiry-error { color: #b42318; font-size: 14px; }
+.pl-site .pl-enquiry-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.pl-site .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 .pl-tag {
   display: inline-flex;

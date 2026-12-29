@@ -3,6 +3,7 @@ import { ActionBar, Drawer, useGetPuck, type Overrides } from "@puckeditor/core"
 import { ArrowDown, ArrowUp, GripVertical, Plus, Search } from "lucide-react";
 import { getSection, studioConfig, type StudioConfig } from "../library/config";
 import { StudioHeader } from "./StudioHeader";
+import { StudioAssistant } from "./StudioAssistant";
 import { ROOT_ZONE, useStudioPuck } from "./use-studio";
 
 function DrawerItem({ name }: { children: ReactNode; name: string }) {
@@ -109,10 +110,19 @@ function SectionActionBar({ label, children, parentAction, dragHandle }: { label
 }
 
 function Inspector({ children, itemSelector }: { children: ReactNode; itemSelector?: unknown }) {
+  const [panel, setPanel] = useState<"properties" | "assistant">("assistant");
   return (
     <div className="studio-inspector">
-      {!itemSelector && <p className="studio-hint">Select a section on the page to edit it, or adjust the whole website here.</p>}
-      {children}
+      <div className="studio-inspector__tabs" role="tablist" aria-label="Studio panels">
+        <button type="button" role="tab" aria-selected={panel === "assistant"} onClick={() => setPanel("assistant")}>AI assistant</button>
+        <button type="button" role="tab" aria-selected={panel === "properties"} onClick={() => setPanel("properties")}>Section properties</button>
+      </div>
+      {panel === "assistant" ? <StudioAssistant /> : (
+        <>
+          {!itemSelector && <p className="studio-hint">Select a section on the page to edit it, or adjust the whole website here.</p>}
+          {children}
+        </>
+      )}
     </div>
   );
 }

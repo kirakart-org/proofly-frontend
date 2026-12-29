@@ -34,7 +34,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api.js";
 import { useProofly } from "../../hooks/use-proofly";
 import { AssistantPanel, type AssistantMessage, type GenerationProgress } from "./AssistantPanel";
@@ -406,6 +406,7 @@ function WebsitePreview({
 
 export function WebsiteBuilder() {
   const { data, setData, userEmail, userId, businessStatus, notify } = useProofly();
+  const [params] = useSearchParams();
   const ownerId = ownerKey(userId, userEmail);
   const [tab, setTab] = useState<WebsiteTab>("sections");
   const [device, setDevice] = useState<PreviewDevice>("desktop");
@@ -469,6 +470,20 @@ export function WebsiteBuilder() {
   }, [refreshCreditWallet]);
 
   useEffect(() => () => generationCleanupRef.current?.(), []);
+
+  useEffect(() => {
+    const requested = Number(params.get("business"));
+    if (!Number.isSafeInteger(requested) || requested < 1 || requested === data.business.id) return;
+    let active = true;
+    api.get(`/business/${requested}`).then((value) => {
+      const profile = unwrapBusinessApiProfile(value);
+      if (!active || !isBusinessApiProfile(profile)) return;
+      setData((current) => ({ ...current, business: toBusinessDraft(profile, current.business.tagline) }));
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [data.business.id, params, setData]);
 
   useEffect(() => {
     const businessId = data.business.id;

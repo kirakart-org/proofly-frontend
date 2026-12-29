@@ -74,17 +74,36 @@ export type GenerationStep = { id: string; label: string; done: string };
 
 export const GENERATION_STEPS: GenerationStep[] = [
   { id: "business_analysis", label: "Understanding your business", done: "Analysed your business" },
-  { id: "website_planner", label: "Planning the website", done: "Planned the website structure" },
-  { id: "content_generation", label: "Writing your content", done: "Wrote and verified the content" },
-  { id: "design_director", label: "Choosing a design direction", done: "Chose a design direction" },
-  { id: "layout_composer", label: "Composing the layout", done: "Composed the layout" },
-  { id: "studio_conversion", label: "Building the website", done: "Built the website" },
-  { id: "studio_validation", label: "Checking the result", done: "Checked the result" },
+  { id: "website_planner", label: "Planning website structure", done: "Planned the website structure" },
+  { id: "content_generation", label: "Generating website content", done: "Wrote and verified the content" },
+  { id: "prepare_design", label: "Checking generated content", done: "Checked the content" },
+  { id: "design_director", label: "Selecting a design direction", done: "Chose a design direction" },
+  { id: "layout_composer", label: "Composing section layouts", done: "Composed the layout" },
+  { id: "studio_conversion", label: "Preparing your editable website", done: "Built the Studio document" },
+  { id: "studio_validation", label: "Validating the website", done: "Validated the website" },
 ];
+
+export type GenerationStepDetail = {
+  message: string;
+  detail: Record<string, unknown>;
+};
 
 export type GenerationProgress = {
   completed: string[];
   current: GenerationStep | null;
+  status: "running" | "completed" | "failed" | "connecting";
+  connection: "live" | "recovering";
+  details: Record<string, GenerationStepDetail>;
+  direction: string | null;
+};
+
+export type SavedStudioWebsite = {
+  businessId: number;
+  studioData: StudioData;
+  updatedAt: string | null;
+  generationId: string;
+  revision?: number;
+  schemaVersion?: number;
 };
 
 export type StudioBusiness = { id: number; name: string; category: string };
@@ -219,7 +238,7 @@ export function toGenerationError(error: unknown): GenerationError {
 
   if (error.status === 401) return new GenerationError("Your session expired. Sign in again to generate a website.", "UNAUTHENTICATED");
   if (code === "INSUFFICIENT_CREDITS") {
-    return new GenerationError(message, code, { creditsRemaining: count(details?.available_credits) });
+    return new GenerationError("You don't have enough AI credits to generate a website. Add credits or upgrade your plan, then retry.", code, { creditsRemaining: count(details?.available_credits) });
   }
   if (code === "GENERATION_IN_PROGRESS") {
     return new GenerationError("This website is still being generated. Retry in a moment to open it.", code, { reuseKey: true });
@@ -239,9 +258,23 @@ export function toGenerationError(error: unknown): GenerationError {
   return new GenerationError(message || "Website generation failed.", "REQUEST_FAILED");
 }
 
-function progressFrom(completed: Set<string>): GenerationProgress {
+function progressFrom(
+  completed: Set<string>,
+  extras: Partial<GenerationProgress> = {},
+): GenerationProgress {
   const done = GENERATION_STEPS.filter((s) => completed.has(s.id)).map((s) => s.id);
-  return { completed: done, current: GENERATION_STEPS.find((s) => !completed.has(s.id)) ?? null };
+  const currentId = extras.current?.id;
+  const current = currentId
+    ? GENERATION_STEPS.find((step) => step.id === currentId) ?? extras.current ?? null
+    : GENERATION_STEPS.find((s) => !completed.has(s.id)) ?? null;
+  return {
+    completed: done,
+    current: extras.status === "completed" || extras.status === "failed" ? null : current,
+    status: extras.status ?? "running",
+    connection: extras.connection ?? "live",
+    details: extras.details ?? {},
+    direction: extras.direction ?? null,
+  };
 }
 
 const wait = (ms: number, signal?: AbortSignal) =>
@@ -258,6 +291,7 @@ const wait = (ms: number, signal?: AbortSignal) =>
 /** Generates Studio websites through the Prooflynk design engine API. */
 export class StudioGenerator {
   private readonly pollInterval: number;
+  private readonly revisions = new Map<number, number>();
 
   constructor(options: { pollInterval?: number } = {}) {
     this.pollInterval = options.pollInterval ?? 1500;
@@ -292,6 +326,76 @@ export class StudioGenerator {
     };
   }
 
+  async loadLatestWebsite(businessId: number, signal?: AbortSignal): Promise<SavedStudioWebsite | null> {
+    let value: unknown;
+    try {
+      value = await api.get(`/ai/studio/websites/latest?business_id=${businessId}`, { signal });
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 404 || error.status === 405)) return null;
+      throw error;
+    }
+    if (!isRecord(value) || value.exists !== true) {
+      this.revisions.set(businessId, 0);
+      return null;
+    }
+    if (value.business_id !== businessId) throw invalidResult();
+    const revision = count(value.revision) ?? count(value.version) ?? 0;
+    this.revisions.set(businessId, revision);
+    return {
+      generationId: str(value.generation_id),
+      businessId,
+      studioData: acceptStudioData(value.studio_data),
+      updatedAt: str(value.updated_at) || null,
+      revision,
+      schemaVersion: count(value.schema_version) ?? 1,
+    };
+  }
+
+  currentRevision(businessId: number) {
+    return this.revisions.get(businessId) ?? 0;
+  }
+
+  async saveWebsite(businessId: number, studioData: StudioData): Promise<SavedStudioWebsite> {
+    if (!this.revisions.has(businessId)) await this.loadLatestWebsite(businessId);
+    const expectedRevision = this.revisions.get(businessId) ?? 0;
+    const value = await api.put(`/ai/studio/websites/latest?business_id=${businessId}`, {
+      studio_data: studioData,
+      expected_revision: expectedRevision,
+      schema_version: 1,
+    });
+    if (!isRecord(value) || value.exists !== true || value.business_id !== businessId) throw invalidResult();
+    const revision = count(value.revision) ?? count(value.version) ?? expectedRevision + 1;
+    this.revisions.set(businessId, revision);
+    return {
+      generationId: str(value.generation_id),
+      businessId,
+      studioData: acceptStudioData(value.studio_data),
+      updatedAt: str(value.updated_at) || null,
+      revision,
+      schemaVersion: count(value.schema_version) ?? 1,
+    };
+  }
+
+  async publishWebsite(businessId: number, expectedRevision: number): Promise<{ revision: number; publishedAt: string | null }> {
+    const value = await api.post(`/ai/studio/websites/publish?business_id=${businessId}`, {
+      expected_revision: expectedRevision,
+    });
+    if (!isRecord(value) || value.exists !== true || value.business_id !== businessId) throw invalidResult();
+    const revision = count(value.revision) ?? expectedRevision;
+    this.revisions.set(businessId, Math.max(this.currentRevision(businessId), revision));
+    return { revision, publishedAt: str(value.published_at) || null };
+  }
+
+  async loadPublishedWebsite(businessId: number, signal?: AbortSignal): Promise<{ exists: boolean; revision: number | null; publishedAt: string | null }> {
+    const value = await api.get(`/ai/studio/websites/published?business_id=${businessId}`, { signal });
+    if (!isRecord(value) || value.business_id !== businessId) throw invalidResult();
+    return {
+      exists: value.exists === true,
+      revision: count(value.revision),
+      publishedAt: str(value.published_at) || null,
+    };
+  }
+
   async loadCredits(): Promise<number> {
     try {
       return (await fetchAICreditWallet()).total_available_credits;
@@ -314,12 +418,14 @@ export class StudioGenerator {
 
     const key = request.idempotencyKey ?? createGenerationIdempotencyKey();
     const completed = new Set<string>();
-    onProgress?.(progressFrom(completed));
+    const details: Record<string, GenerationStepDetail> = {};
+    let direction: string | null = null;
+    onProgress?.(progressFrom(completed, { status: "connecting", details, direction }));
 
     const polling = new AbortController();
     const stopPolling = () => polling.abort();
     signal?.addEventListener("abort", stopPolling, { once: true });
-    if (onProgress) void this.watch(key, completed, onProgress, polling.signal);
+    if (onProgress) void this.watch(key, completed, details, () => direction, (value) => { direction = value; }, onProgress, polling.signal);
 
     let value: unknown;
     try {
@@ -348,30 +454,85 @@ export class StudioGenerator {
       creditsDeducted: count(value.credits_deducted) ?? 0,
       creditsRemaining: isRecord(value.wallet) ? count(value.wallet.total_available_credits) : null,
     };
-    onProgress?.({ completed: GENERATION_STEPS.map((s) => s.id), current: null });
+    try {
+      const snapshot = await api.get(`/ai/studio/generations/${encodeURIComponent(key)}`);
+      if (isRecord(snapshot)) {
+        for (const event of readAIWebsiteGenerationEvents(snapshot.events)) {
+          const step = str(event.payload?.step);
+          if (event.event_type === "step_completed" && GENERATION_STEPS.some((item) => item.id === step)) {
+            completed.add(step);
+            const detail = isRecord(event.payload?.detail) ? event.payload.detail : {};
+            details[step] = { message: str(event.payload?.message) || step, detail };
+          }
+        }
+      }
+    } catch {
+      // The completed response is authoritative; the timeline only shows observed steps.
+    }
+    onProgress?.(progressFrom(completed, {
+      status: "completed",
+      details,
+      direction: result.designSpecification.direction.archetype || direction,
+    }));
     return result;
   }
 
-  private async watch(key: string, completed: Set<string>, onProgress: (p: GenerationProgress) => void, signal: AbortSignal) {
+  private async watch(
+    key: string,
+    completed: Set<string>,
+    details: Record<string, GenerationStepDetail>,
+    readDirection: () => string | null,
+    setDirection: (value: string | null) => void,
+    onProgress: (p: GenerationProgress) => void,
+    signal: AbortSignal,
+  ) {
     let after = 0;
+    let recovering = false;
     while (!signal.aborted) {
       await wait(this.pollInterval, signal);
       if (signal.aborted) return;
       try {
         const value = await api.get(`/ai/studio/generations/${encodeURIComponent(key)}?after_event_id=${after}`, { signal });
         if (signal.aborted || !isRecord(value)) return;
+        recovering = false;
         let changed = false;
         for (const event of readAIWebsiteGenerationEvents(value.events)) {
           after = Math.max(after, event.id);
           const step = str(event.payload?.step);
-          if (event.event_type === "step_completed" && GENERATION_STEPS.some((s) => s.id === step) && !completed.has(step)) {
+          if (event.event_type === "generation_failed") {
+            onProgress(progressFrom(completed, { status: "failed", connection: "live", details, direction: readDirection() }));
+            return;
+          }
+          if (event.event_type === "step_completed" && GENERATION_STEPS.some((s) => s.id === step)) {
             completed.add(step);
+            const detail = isRecord(event.payload?.detail) ? event.payload.detail : {};
+            details[step] = { message: str(event.payload?.message) || step, detail };
+            const direction = isRecord(detail.direction) ? str(detail.direction.archetype) : "";
+            if (direction) setDirection(direction);
             changed = true;
           }
         }
-        if (changed) onProgress(progressFrom(completed));
+        const currentStep = str(value.current_step);
+        const current = GENERATION_STEPS.find((step) => step.id === currentStep) ?? null;
+        const status = value.status === "failed" ? "failed" : value.status === "completed" ? "running" : "running";
+        if (changed || current || recovering) {
+          onProgress(progressFrom(completed, {
+            status,
+            connection: "live",
+            details,
+            direction: readDirection(),
+            current: current && !completed.has(current.id) ? current : undefined,
+          }));
+        }
       } catch {
-        // Progress is best effort; the generation request reports the outcome.
+        if (signal.aborted) return;
+        recovering = true;
+        onProgress(progressFrom(completed, {
+          status: "running",
+          connection: "recovering",
+          details,
+          direction: readDirection(),
+        }));
       }
     }
   }
