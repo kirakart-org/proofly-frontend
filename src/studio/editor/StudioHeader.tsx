@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ArrowLeft, Check, Eye, History, Loader2, Monitor, PanelLeft, PanelRight, Pencil, Redo2, Save, Smartphone, Sparkles, Tablet, Undo2 } from "lucide-react";
+import { studioStatusLabel } from "../data/publishing";
 import { BrandLogo } from "../../components/site/brand-logo";
 import type { StudioData } from "../library/config";
 import { directionLabel } from "./GeneratePanel";
@@ -22,7 +23,8 @@ export function StudioHeader() {
   const consumePending = generation?.consumePending;
   const applied = useRef<string | null>(null);
   const design = generation ? findDesign(generation.designs, data) : null;
-  const status = session.dirty ? "Unsaved changes" : session.savedAt ? "Saved locally" : "Sample website";
+  const status = studioStatusLabel(session.publishState);
+  const working = session.busy;
 
   useEffect(() => {
     if (!pending || applied.current === pending.generationId) return;
@@ -30,13 +32,14 @@ export function StudioHeader() {
     const wide = window.matchMedia("(min-width: 638px)").matches;
     dispatch({
       type: "setUi",
-      ui: { itemSelector: null, previewMode: "edit", leftSideBarVisible: wide, rightSideBarVisible: wide, plugin: { current: "generate" } },
+      ui: { itemSelector: null, previewMode: "edit", leftSideBarVisible: wide, rightSideBarVisible: true },
       recordHistory: false,
     });
     dispatch({ type: "setData", data: () => pending.studioData as never, recordHistory: true });
     consumePending?.();
+    void session.save(pending.studioData as StudioData);
     notify("Website generated");
-  }, [pending, consumePending, dispatch, notify]);
+  }, [pending, consumePending, dispatch, notify, session]);
 
   const failure = generation?.error ?? null;
   const generatorOpen = ui.plugin.current === "generate" && ui.leftSideBarVisible;
@@ -44,15 +47,8 @@ export function StudioHeader() {
   useEffect(() => {
     if (!failure || announced.current === failure) return;
     announced.current = failure;
-    if (!generatorOpen) notify("Website generation failed. Open AI to retry.");
+    if (!generatorOpen) notify("Website generation failed. Open the AI assistant to retry.");
   }, [failure, generatorOpen, notify]);
-
-  const openGenerator = () =>
-    dispatch({
-      type: "setUi",
-      ui: { previewMode: "edit", leftSideBarVisible: true, plugin: { current: "generate" } },
-      recordHistory: false,
-    });
 
   const setViewport = (width: number) =>
     dispatch({
@@ -79,7 +75,7 @@ export function StudioHeader() {
           <ArrowLeft size={17} />
         </StudioLink>
         <BrandLogo height={22} variant="on-light" className="studio-header__logo" />
-        <span className="studio-badge">Experimental</span>
+        <span className="studio-badge">Studio</span>
         <span className="studio-divider" />
         <button
           type="button"
@@ -119,17 +115,17 @@ export function StudioHeader() {
       </div>
 
       <div className="studio-header__group studio-header__group--end">
-        {generation && (
+        {session.onCreateNewWebsite && (
           <button
             type="button"
             className="studio-btn studio-btn--ai"
-            title="Create Website with AI"
-            aria-label={generation.progress ? "Creating website with AI" : "Create Website with AI"}
-            onClick={openGenerator}
+            title="Create a new website"
+            aria-label="Create a new website"
+            onClick={session.onCreateNewWebsite}
           >
-            {generation.progress ? <Loader2 size={14} className="studio-spin" /> : <Sparkles size={14} />}
-            <span className="studio-btn__long">{generation.progress ? "Creating…" : "Create Website with AI"}</span>
-            <span className="studio-btn__short">{generation.progress ? "Creating…" : "Create with AI"}</span>
+            <Sparkles size={14} />
+            <span className="studio-btn__long">Create new website</span>
+            <span className="studio-btn__short">New website</span>
           </button>
         )}
         {!previewing && (
@@ -167,9 +163,28 @@ export function StudioHeader() {
           {previewing ? <Pencil size={14} /> : <Eye size={14} />}
           <span>{previewing ? "Edit" : "Preview"}</span>
         </button>
-        <button type="button" className="studio-btn studio-btn--primary" aria-label="Save" onClick={() => session.save(data)}>
-          {session.dirty || !session.savedAt ? <Save size={14} /> : <Check size={14} />}
-          <span>{session.dirty || !session.savedAt ? "Save" : "Saved"}</span>
+        {session.publicUrl ? (
+          <a className="studio-live-url" href={session.publicUrl} target="_blank" rel="noreferrer" title="Open live website">
+            {session.publicUrl.replace("https://", "")}
+          </a>
+        ) : null}
+        {session.conflict ? (
+          <button type="button" className="studio-btn" aria-label="Reload latest draft" disabled={working} onClick={() => void session.reloadLatest()}>
+            <span>Reload latest</span>
+          </button>
+        ) : null}
+        <button type="button" className="studio-btn" aria-label="Save" disabled={working || session.conflict} onClick={() => void session.save(data)}>
+          {session.publishState === "saving" ? <Loader2 size={14} className="studio-spin" /> : session.dirty || !session.savedAt ? <Save size={14} /> : <Check size={14} />}
+          <span>{session.publishState === "saving" ? "Saving" : session.dirty || !session.savedAt ? "Save" : "Saved"}</span>
+        </button>
+        {session.published ? (
+          <button type="button" className="studio-btn" aria-label="Unpublish" disabled={working} onClick={() => void session.unpublish()}>
+            <span>{session.publishState === "unpublishing" ? "Unpublishing" : "Unpublish"}</span>
+          </button>
+        ) : null}
+        <button type="button" className="studio-btn studio-btn--primary" aria-label="Publish" disabled={working || session.conflict} onClick={() => void session.publish(data)}>
+          {session.publishState === "publishing" ? <Loader2 size={14} className="studio-spin" /> : null}
+          <span>{session.publishState === "publishing" ? "Publishing" : session.publishState === "publish_failed" ? "Retry publish" : "Publish"}</span>
         </button>
       </div>
     </header>

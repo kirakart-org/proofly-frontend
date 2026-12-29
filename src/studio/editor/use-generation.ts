@@ -76,7 +76,7 @@ export function useStudioGeneration(config: StudioGenerationConfig | undefined, 
   const [businesses, setBusinesses] = useState<StudioBusiness[]>([]);
   const [options, setOptions] = useState<StudioOptions | null>(null);
   const [credits, setCredits] = useState<number | null>(null);
-  const [businessId, setBusinessId] = useState<number | null>(null);
+  const [businessId, setBusinessId] = useState<number | null>(defaultBusinessId);
   const [prompt, setPrompt] = useState("");
   const [preferences, setPreferences] = useState<StudioPreferences>({});
   const [progress, setProgress] = useState<GenerationProgress | null>(null);
@@ -128,6 +128,10 @@ export function useStudioGeneration(config: StudioGenerationConfig | undefined, 
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (defaultBusinessId) setBusinessId(defaultBusinessId);
+  }, [defaultBusinessId]);
+
   const selectedBusinessId = useMemo(() => {
     const owned = (id: number | null | undefined) => id != null && businesses.some((b) => b.id === id);
     return [businessId, designs[0]?.businessId, defaultBusinessId].find(owned) ?? businesses[0]?.id ?? null;
@@ -146,6 +150,7 @@ export function useStudioGeneration(config: StudioGenerationConfig | undefined, 
     const controller = new AbortController();
     running.current = controller;
     setError(null);
+    let failed = false;
     try {
       const result = await generator.generate(
         { ...request, idempotencyKey: key },
@@ -172,9 +177,11 @@ export function useStudioGeneration(config: StudioGenerationConfig | undefined, 
       if (!failure.reuseKey) attempt.current = null;
       if (failure.creditsRemaining !== null) setCredits(failure.creditsRemaining);
       setError(failure);
+      failed = true;
+      setProgress((current) => current ? { ...current, status: "failed", current: null } : current);
     } finally {
       running.current = null;
-      if (!controller.signal.aborted) setProgress(null);
+      if (!controller.signal.aborted && !failed) setProgress(null);
     }
   }, [generator, authenticated, selectedBusinessId, businesses, prompt, preferences]);
 

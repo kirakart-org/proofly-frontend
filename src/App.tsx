@@ -5,7 +5,7 @@ import { ThemeProvider } from "./hooks/use-theme";
 import { DashboardLayout } from "./components/site/dashboard-layout";
 import { WorkspacePage } from "./components/site/workspace-page";
 import { WebsiteBuilder } from "./components/builder/WebsiteBuilder";
-import { PublicProfilePage } from "./components/site/public-profile-page";
+import { PublicSitePage } from "./components/site/public-profile/PublicSitePage";
 import { AuthPage } from "./components/site/auth-page";
 import { getSubdomainUsername } from "./lib/public-profile";
 import { ForgotPasswordPage, ResetPasswordPage } from "./components/site/forgot-password";
@@ -15,6 +15,7 @@ import { PlanLimitUpgradeDialog } from "./components/site/plan-limit-upgrade-dia
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
 const StudioPage = lazy(() => import("./studio/ExperimentalStudioPage"));
+const StudioPreviewPage = lazy(() => import("./studio/StudioPreviewPage"));
 
 function ProtectedDashboard() {
   const { isAuthenticated, isAuthLoading, authRestoreError } = useProofly();
@@ -36,6 +37,17 @@ function ProtectedDashboard() {
   );
 }
 
+function ProtectedStudioPreview() {
+  const { isAuthenticated, isAuthLoading } = useProofly();
+  if (isAuthLoading) return <div className="auth-restore-state" role="status">Loading preview...</div>;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  return (
+    <Suspense fallback={<div className="auth-restore-state" role="status">Loading preview...</div>}>
+      <StudioPreviewPage />
+    </Suspense>
+  );
+}
+
 function AppRoutes() {
   const { openUpgradeModal } = useProofly();
   const location = useLocation();
@@ -52,6 +64,7 @@ function AppRoutes() {
       >
         <Route path="/" element={<LandingPage />} />
         <Route path="/pricing" element={<LandingPage initialSection="pricing" />} />
+        <Route path="/studio/preview" element={<ProtectedStudioPreview />} />
         <Route path="/app" element={<ProtectedDashboard />}>
           <Route index element={<WorkspacePage section="overview" />} />
           <Route path="builder">
@@ -64,12 +77,13 @@ function AppRoutes() {
               }
             />
             <Route path="legacy" element={<WebsiteBuilder />} />
+            <Route path="preview" element={<Navigate to={`/studio/preview${window.location.search}`} replace />} />
             <Route path=":projectId" element={<Navigate to="/app/builder/legacy" replace />} />
           </Route>
           <Route path=":section" element={<WorkspacePage />} />
         </Route>
         <Route path="/studio/experimental" element={<Navigate to="/app/builder" replace />} />
-        <Route path="/p/:slug" element={<PublicProfilePage onUpgrade={openUpgradeModal} />} />
+        <Route path="/p/:slug" element={<PublicSitePage onUpgrade={openUpgradeModal} />} />
         <Route path="*" element={<LandingPage />} />
       </Routes>
       {isAuth && (
@@ -90,7 +104,7 @@ export default function App() {
   if (subdomainUsername)
     return (
       <ThemeProvider>
-        <PublicProfilePage
+        <PublicSitePage
           username={subdomainUsername}
           onUpgrade={() => window.location.assign("https://prooflynk.app/app/billing")}
         />

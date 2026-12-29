@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Clock, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
+import { api } from "../../../api.js";
 import { cn } from "../../../lib/utils";
 import { Container, Eyebrow, Media, Section, SectionHeading } from "../../design/primitives";
+import { useStudioPublicSite } from "../../public-context";
+import { buildStudioEnquiry, validateStudioEnquiry, type StudioEnquiryValues } from "../../public/enquiry";
 import { bakeryImages } from "../../templates/images";
 import { defineSection, type SectionBase, type SectionViewProps } from "../define-section";
 import { image, text, textarea, toggle } from "../fields";
@@ -19,28 +22,119 @@ export type ContactSectionProps = SectionBase<"split" | "centered" | "cards"> & 
   submitLabel: string;
 };
 
+const EMPTY: StudioEnquiryValues = { name: "", email: "", subject: "", message: "" };
+
 function ContactForm({ submitLabel, isEditing }: { submitLabel: string; isEditing: boolean }) {
-  const [sent, setSent] = useState(false);
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!isEditing) setSent(true);
+  const publicSite = useStudioPublicSite();
+  const [values, setValues] = useState<StudioEnquiryValues>(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<keyof StudioEnquiryValues, string>>>({});
+  const [honeypot, setHoneypot] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "success">("idle");
+  const [submitError, setSubmitError] = useState("");
+  const live = Boolean(publicSite?.businessId) && !isEditing;
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isEditing || status === "sending") return;
+    if (!live || !publicSite) {
+      setSubmitError("This preview does not send enquiries.");
+      return;
+    }
+    const found = validateStudioEnquiry(values);
+    setErrors(found);
+    setSubmitError("");
+    if (Object.keys(found).length) return;
+    if (honeypot.trim()) {
+      setStatus("success");
+      return;
+    }
+    setStatus("sending");
+    try {
+      await api.post("/enquiries", buildStudioEnquiry(publicSite.businessId, values));
+      setValues(EMPTY);
+      setStatus("success");
+    } catch (error) {
+      setStatus("idle");
+      setSubmitError(error instanceof Error && error.message ? error.message : "We couldn't send your enquiry. Please try again.");
+    }
   };
-  if (sent) {
+
+  if (status === "success") {
     return (
-      <div className="pl-card flex flex-col items-center justify-center gap-3 p-10 text-center">
+      <div className="pl-card flex flex-col items-center justify-center gap-3 p-10 text-center" role="status">
         <CheckCircle2 className="pl-accent" size={32} />
         <p className="pl-display pl-h3">Thank you</p>
         <p className="pl-muted text-[15px]">Your message has been received. We'll be in touch soon.</p>
       </div>
     );
   }
+
+  const sending = status === "sending";
   return (
-    <form className="pl-card grid gap-4 p-6 text-left @xl:grid-cols-2 @2xl:p-9" onSubmit={onSubmit}>
-      <input className="pl-input" name="name" placeholder="Your name" aria-label="Your name" required />
-      <input className="pl-input" name="email" type="email" placeholder="Email address" aria-label="Email address" required />
-      <input className="pl-input @xl:col-span-2" name="subject" placeholder="What can we help with?" aria-label="Subject" />
-      <textarea className="pl-input @xl:col-span-2" name="message" rows={4} placeholder="Tell us a little more" aria-label="Message" required />
-      <button type="submit" className="pl-btn @xl:col-span-2">{submitLabel || "Send message"}</button>
+    <form className="pl-card grid gap-4 p-6 text-left @xl:grid-cols-2 @2xl:p-9" onSubmit={onSubmit} noValidate>
+      <label className="sr-only" htmlFor="studio-enquiry-name">Your name</label>
+      <input
+        id="studio-enquiry-name"
+        className="pl-input"
+        name="name"
+        placeholder="Your name"
+        aria-label="Your name"
+        autoComplete="name"
+        value={values.name}
+        disabled={sending || isEditing}
+        aria-invalid={errors.name ? true : undefined}
+        onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))}
+      />
+      <label className="sr-only" htmlFor="studio-enquiry-email">Email address</label>
+      <input
+        id="studio-enquiry-email"
+        className="pl-input"
+        name="email"
+        type="email"
+        placeholder="Email address"
+        aria-label="Email address"
+        autoComplete="email"
+        value={values.email}
+        disabled={sending || isEditing}
+        aria-invalid={errors.email ? true : undefined}
+        onChange={(event) => setValues((current) => ({ ...current, email: event.target.value }))}
+      />
+      <input
+        className="pl-input @xl:col-span-2"
+        name="subject"
+        placeholder="What can we help with?"
+        aria-label="Subject"
+        value={values.subject}
+        disabled={sending || isEditing}
+        onChange={(event) => setValues((current) => ({ ...current, subject: event.target.value }))}
+      />
+      <textarea
+        className="pl-input @xl:col-span-2"
+        name="message"
+        rows={4}
+        placeholder="Tell us a little more"
+        aria-label="Message"
+        value={values.message}
+        disabled={sending || isEditing}
+        aria-invalid={errors.message ? true : undefined}
+        onChange={(event) => setValues((current) => ({ ...current, message: event.target.value }))}
+      />
+      <input
+        className="pl-enquiry-trap"
+        name="company_website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        value={honeypot}
+        onChange={(event) => setHoneypot(event.target.value)}
+      />
+      {errors.name || errors.email || errors.message ? (
+        <p className="pl-enquiry-error @xl:col-span-2" role="alert">{errors.name || errors.email || errors.message}</p>
+      ) : null}
+      {submitError ? <p className="pl-enquiry-error @xl:col-span-2" role="alert">{submitError}</p> : null}
+      <button type="submit" className="pl-btn @xl:col-span-2" disabled={sending || isEditing}>
+        {sending ? "Sending..." : submitLabel || "Send message"}
+      </button>
     </form>
   );
 }

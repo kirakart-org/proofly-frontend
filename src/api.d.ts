@@ -4,7 +4,7 @@ export class ApiError extends Error {
 }
 
 export type PlanLimitReachedDetails = {
-  code: "PLAN_LIMIT_REACHED";
+  code: "PLAN_LIMIT_REACHED" | "BUSINESS_LIMIT_REACHED";
   message: string;
   limit: number | null;
   current: number | null;
