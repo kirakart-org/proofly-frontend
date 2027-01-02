@@ -122,8 +122,8 @@
         "email": "orders@greenbasket.in",
         "hours": "",
         "image": "",
-        "showForm": false,
-        "submitLabel": "",
+        "showForm": true,
+        "submitLabel": "Send Enquiry",
         "id": "ContactSection-contact"
       }
     },

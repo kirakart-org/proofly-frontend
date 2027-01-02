@@ -60,7 +60,7 @@ export function WebsitePreview({
     return (
       <div className="website-thumb website-thumb--empty" role="img" aria-label={`${title} website preview`}>
         <strong>{title}</strong>
-        <small>{status === "loading" ? "Loading website preview..." : "No website builder preview yet"}</small>
+        <small>{status === "loading" ? "Loading website preview" : "No website preview yet"}</small>
       </div>
     );
   }

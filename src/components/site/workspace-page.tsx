@@ -550,22 +550,6 @@ function PageHeading({ eyebrow, title, description, action }: { eyebrow: string;
   );
 }
 
-function getTimeGreeting() {
-  const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) return "Good morning";
-  if (hour >= 12 && hour < 17) return "Good afternoon";
-  if (hour >= 17 && hour < 22) return "Good evening";
-  return "Welcome back";
-}
-
-function getFirstName(userName: string, userEmail: string) {
-  const fromName = userName.trim().split(/\s+/).filter(Boolean)[0];
-  if (fromName) return fromName;
-  const fromEmail = userEmail.split("@")[0]?.trim();
-  if (fromEmail) return fromEmail;
-  return "there";
-}
-
 async function copyTextToClipboard(value: string) {
   if (!navigator.clipboard?.writeText) {
     throw new Error("Clipboard access is unavailable in this browser.");
@@ -650,7 +634,7 @@ function OverviewBusinessSwitcher() {
           <strong>{name}</strong>
           <small>{businesses.length > 1 ? `${businesses.length} businesses` : category || "Business"}</small>
         </span>
-        <ChevronDown size={16} className={`overview-business-chevron${open ? " is-open" : ""}`} aria-hidden="true" />
+        <ChevronDown size={16} strokeWidth={1.5} className={`overview-business-chevron${open ? " is-open" : ""}`} aria-hidden="true" />
       </button>
       {open ? (
         <div className="overview-business-menu" role="listbox" aria-label="All businesses">
@@ -689,8 +673,6 @@ function OverviewPage() {
     data,
     setData,
     notify,
-    userName,
-    userEmail,
     clearSession,
     subscriptionInfo,
     subscriptionStatus,
@@ -859,11 +841,11 @@ function OverviewPage() {
   if (dashboardStatus === "loading") return <OverviewSkeleton />;
   if (dashboardStatus !== "ready" || !dashboard) {
     return (
-      <div className="page-stack">
+      <div className="page-stack overview-page">
         <PageHeading
-          eyebrow="YOUR WORKSPACE"
-          title="Your dashboard"
-          description="A snapshot of your business and what’s coming your way."
+          eyebrow="Your workspace"
+          title="Overview"
+          description="A snapshot of your business and what is coming in"
         />
         <div className="dashboard-state" role={dashboardStatus === "error" ? "alert" : "status"}>
           <p>
@@ -886,8 +868,6 @@ function OverviewPage() {
     );
   }
 
-  const firstName = getFirstName(userName, userEmail);
-  const greeting = getTimeGreeting();
   const productCount = dashboard.total_products;
   const portfolioCount = dashboard.total_portfolio;
   const testimonialCount = dashboard.total_testimonials;
@@ -938,55 +918,55 @@ function OverviewPage() {
       emptyCta: null,
       to: "/app/business",
       tone: "blue" as const,
-      icon: <Eye />,
+      icon: <Eye size={16} strokeWidth={1.5} />,
     },
     {
       label: "Enquiries",
       value: dashboard.total_enquiries,
       note:
         newEnquiryCount > 0
-          ? `• ${newEnquiryCount} new, needs reply`
+          ? `${newEnquiryCount} new, needs reply`
           : "Total enquiries",
       emptyCta: null,
       to: "/app/enquiries",
       tone: "purple" as const,
-      icon: <Flag />,
+      icon: <Flag size={16} strokeWidth={1.5} />,
     },
     {
       label: "Products",
       value: productCount,
       note: "On your page",
-      emptyCta: "Add your first product →",
+      emptyCta: "Add your first product",
       to: "/app/offerings",
       tone: "green" as const,
-      icon: <ShoppingBag />,
+      icon: <ShoppingBag size={16} strokeWidth={1.5} />,
     },
     {
       label: "Services",
       value: serviceCount,
       note: "On your page",
-      emptyCta: "Add your first service →",
+      emptyCta: "Add your first service",
       to: "/app/offerings",
       tone: "teal" as const,
-      icon: <Wrench />,
+      icon: <Wrench size={16} strokeWidth={1.5} />,
     },
     {
       label: "Portfolio items",
       value: portfolioCount,
       note: "On your page",
-      emptyCta: "Add your first project →",
+      emptyCta: "Add your first project",
       to: "/app/portfolio",
       tone: "amber" as const,
-      icon: <FolderOpen />,
+      icon: <FolderOpen size={16} strokeWidth={1.5} />,
     },
     {
       label: "Testimonials",
       value: testimonialCount,
       note: "Social proof",
-      emptyCta: "Collect your first review →",
+      emptyCta: "Collect your first review",
       to: "/app/testimonials",
       tone: "pink" as const,
-      icon: <Star />,
+      icon: <Star size={16} strokeWidth={1.5} />,
     },
   ];
 
@@ -994,10 +974,10 @@ function OverviewPage() {
     <div className="page-stack overview-page">
       <header className="overview-greeting overview-greeting-row">
         <div className="overview-greeting-copy-block">
-          <div className="page-eyebrow">YOUR WORKSPACE</div>
-          <h1 className="type-display">{greeting}, {firstName}.</h1>
+          <div className="page-eyebrow">Your workspace</div>
+          <h1 className="type-display">Overview</h1>
           <p className="overview-greeting-copy">
-            A little snapshot of {businessName}, and what’s coming your way.
+            A snapshot of {businessName} and what is coming in
           </p>
         </div>
         <OverviewBusinessSwitcher />
@@ -1006,20 +986,27 @@ function OverviewPage() {
       <div className="overview-dashboard">
         <div className="overview-primary">
           <section className="overview-metric-bento" aria-label="Dashboard metrics">
-            {stats.map((stat) => (
-              <StatCard key={stat.label} {...stat} />
-            ))}
+            <div className="overview-metric-lead">
+              {stats.slice(0, 2).map((stat) => (
+                <StatCard key={stat.label} {...stat} emphasis />
+              ))}
+            </div>
+            <div className="overview-metric-counts">
+              {stats.slice(2).map((stat) => (
+                <StatCard key={stat.label} {...stat} />
+              ))}
+            </div>
           </section>
 
           <Card className="setup-card">
             <CardHeader className="setup-header">
               <div>
-                <CardTitle className="overview-card-title">Make your page feel like you</CardTitle>
-                <p>A few simple steps to help good-fit clients find {businessName}.</p>
+                <CardTitle className="overview-card-title">Page setup</CardTitle>
+                <p>Steps that help clients find {businessName}</p>
               </div>
-              <Badge className="overview-setup-badge">
-                {completedCount} of {tasks.length} · {progress}%
-              </Badge>
+              <p className="overview-setup-progress">
+                {completedCount} of {tasks.length}
+              </p>
             </CardHeader>
             <CardContent>
               <div
@@ -1042,14 +1029,14 @@ function OverviewPage() {
                       onClick={() => navigate(task.to)}
                     >
                       <span className={`check-circle ${task.done ? "is-done" : ""}`}>
-                        {task.done && <Check size={14} />}
+                        {task.done && <Check size={14} strokeWidth={1.5} />}
                       </span>
                       <span className="checklist-copy">
                         <strong>{task.title}</strong>
                         <small>{task.detail}</small>
                       </span>
-                      {isNext ? <span className="checklist-start">Start</span> : null}
-                      <ArrowRight size={16} />
+                      {isNext ? <span className="checklist-start">Continue</span> : null}
+                      <ArrowRight size={16} strokeWidth={1.5} />
                     </button>
                   );
                 })}
@@ -1063,10 +1050,10 @@ function OverviewPage() {
             <CardHeader className="recent-head">
               <div>
                 <CardTitle className="overview-card-title">Recent enquiries</CardTitle>
-                <p>People who reached out through your page.</p>
+                <p>People who reached out through your page</p>
               </div>
               <Link to="/app/enquiries">
-                See all <ArrowRight size={14} />
+                See all <ArrowRight size={16} strokeWidth={1.5} />
               </Link>
             </CardHeader>
             <CardContent className="recent-list">
@@ -1096,10 +1083,10 @@ function OverviewPage() {
               ))}
               {recentEnquiries.length === 0 && (
                 <div className="overview-empty-state">
-                  <MessageCircle size={18} />
+                  <MessageCircle size={16} strokeWidth={1.5} />
                   <p>No enquiries yet for {businessName}. Share your link to start getting leads.</p>
                   <Button type="button" variant="outline" onClick={() => void copyPageLink()}>
-                    <Copy size={14} /> {copiedPageLink ? "Copied!" : "Copy link"}
+                    <Copy size={16} strokeWidth={1.5} /> {copiedPageLink ? "Copied" : "Copy link"}
                   </Button>
                 </div>
               )}
@@ -1112,9 +1099,9 @@ function OverviewPage() {
             <CardHeader className="published-head">
               <div>
                 <CardTitle className="overview-card-title">Your page</CardTitle>
-                <p>One link. All the good stuff.</p>
+                <p>Public link for {businessName}</p>
               </div>
-              <span className={`publish-badge ${isPublished ? "" : "is-draft"}`}>
+              <span className={`publish-status ${isPublished ? "is-live" : "is-draft"}`}>
                 <i />
                 {isPublished ? "Published" : "Draft"}
               </span>
@@ -1132,7 +1119,7 @@ function OverviewPage() {
                   aria-label="Copy page link"
                   onClick={() => void copyPageLink()}
                 >
-                  <Copy size={14} />
+                  <Copy size={16} strokeWidth={1.5} />
                   {copiedPageLink ? "Copied" : "Copy"}
                 </Button>
               </div>
@@ -1141,13 +1128,11 @@ function OverviewPage() {
                   businessId={typeof businessId === "number" ? businessId : null}
                   title={businessName}
                 />
-                <strong>{businessName}</strong>
-                <small>Website builder preview</small>
               </div>
               <div className="published-actions">
                 <Button asChild variant="outline">
                   <a href={typeof businessId === "number" ? `/studio/preview?business=${businessId}` : pageUrl} target="_blank" rel="noreferrer">
-                    <Eye size={14} /> Preview
+                    <Eye size={16} strokeWidth={1.5} /> Preview
                   </a>
                 </Button>
                 <div className="share-menu-wrap" ref={shareMenuRef}>
@@ -1158,7 +1143,7 @@ function OverviewPage() {
                     aria-haspopup="menu"
                     onClick={() => setShareOpen((open) => !open)}
                   >
-                    <Share2 size={14} /> Share
+                    <Share2 size={16} strokeWidth={1.5} /> Share
                   </Button>
                   {shareOpen && (
                     <div className="share-menu" role="menu">
@@ -1203,7 +1188,7 @@ function OverviewPage() {
                     navigate(`/app/builder?business=${businessId}`);
                   }}
                 >
-                  <Pencil size={14} /> Edit page
+                  <Pencil size={16} strokeWidth={1.5} /> Edit page
                 </Button>
               </div>
             </CardContent>
@@ -1213,7 +1198,7 @@ function OverviewPage() {
             <CardHeader className="overview-credits-head">
               <div>
                 <CardTitle className="overview-card-title">AI credits</CardTitle>
-                <p>Shared across all your businesses.</p>
+                <p>Shared across all your businesses</p>
               </div>
               {subscriptionStatus === "ready" && planPresentation ? (
                 <span className="account-plan-badge">{planPresentation.label}</span>
@@ -1239,7 +1224,7 @@ function OverviewPage() {
                 <>
                   <div className="overview-credits-hero">
                     <div>
-                      <strong>{creditWallet.total_available_credits}</strong>
+                      <strong className="tabular-nums">{creditWallet.total_available_credits}</strong>
                       <span>Total available credits</span>
                     </div>
                     <p>10 credits per generation</p>
@@ -1289,7 +1274,7 @@ function StatCard({
   emptyCta,
   to,
   icon,
-  tone = "neutral",
+  emphasis = false,
 }: {
   label: string;
   value: number;
@@ -1298,14 +1283,15 @@ function StatCard({
   to: string;
   icon: ReactNode;
   tone?: "neutral" | "blue" | "purple" | "green" | "teal" | "amber" | "pink";
+  emphasis?: boolean;
 }) {
   const showEmpty = value === 0 && emptyCta;
   return (
-    <Link to={to} className="metric-card-link">
-      <Card className="metric-card">
+    <Link to={to} className={`metric-card-link${emphasis ? " is-emphasis" : ""}`}>
+      <Card className={`metric-card${emphasis ? " is-emphasis" : ""}`}>
         <div className="metric-top">
           <span>{label}</span>
-          <span className={`metric-icon tone-${tone}`}>{icon}</span>
+          <span className="metric-icon">{icon}</span>
         </div>
         <div className="metric-value tabular-nums">{value.toLocaleString()}</div>
         <div className={`metric-note${showEmpty ? " is-cta" : ""}`}>
@@ -1324,16 +1310,27 @@ function OverviewSkeleton() {
         <Skeleton className="skeleton-heading-title" />
         <Skeleton className="skeleton-heading-copy" />
       </div>
-      <section className="metric-grid overview-metric-grid">
-        {Array.from({ length: 5 }, (_, index) => (
-          <Card className="metric-card" key={index}>
-            <Skeleton className="skeleton-metric-label" />
-            <Skeleton className="skeleton-metric-number" />
-            <Skeleton className="skeleton-metric-note" />
-          </Card>
-        ))}
+      <section className="overview-metric-bento" aria-hidden="true">
+        <div className="overview-metric-lead">
+          {Array.from({ length: 2 }, (_, index) => (
+            <Card className="metric-card is-emphasis" key={index}>
+              <Skeleton className="skeleton-metric-label" />
+              <Skeleton className="skeleton-metric-number" />
+              <Skeleton className="skeleton-metric-note" />
+            </Card>
+          ))}
+        </div>
+        <div className="overview-metric-counts">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Card className="metric-card" key={index}>
+              <Skeleton className="skeleton-metric-label" />
+              <Skeleton className="skeleton-metric-number" />
+              <Skeleton className="skeleton-metric-note" />
+            </Card>
+          ))}
+        </div>
       </section>
-      <div className="overview-layout">
+      <div className="overview-dashboard">
         <div className="overview-primary">
           <Card className="setup-card overview-skeleton-setup">
             <CardContent>

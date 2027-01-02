@@ -4652,7 +4652,7 @@ export default function SummitTeamsTemplate(
             </div>
             <div className="stt-footer-owner">
               <span className="stt-footer-label">Founder &amp; CEO</span>
-              <strong>Jayasuriya</strong>
+              <strong>Jayasuriya M</strong>
             </div>
             <div className="stt-footer-contact">
               <span className="stt-footer-label">Contact</span>

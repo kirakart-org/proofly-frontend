@@ -183,6 +183,12 @@ function describeComponent(type: SectionType): ContractComponent {
     properties[key] = property;
   }
 
+  // Generated Studio documents enable the enquiry form by default.
+  if (type === "ContactSection") {
+    if (properties.showForm) properties.showForm.empty = true;
+    if (properties.submitLabel) properties.submitLabel.empty = "Send Enquiry";
+  }
+
   return {
     name: type,
     label: section.label,

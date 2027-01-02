@@ -26,25 +26,35 @@ export function GenerationWorkspace({
 }) {
   const failed = progress.status === "failed" || Boolean(generation.error);
   const current = progress.current;
+  const doneCount = GENERATION_STEPS.filter((step) => progress.completed.includes(step.id)).length;
+  const heading = failed
+    ? "Generation stopped"
+    : current?.label ?? (progress.status === "completed" ? "Your website is ready" : "Starting website generation");
+  const status = progress.connection === "recovering"
+    ? "Reconnecting to generation progress. Completed stages stay as reported by the server"
+    : failed
+      ? generation.error?.message ?? "Website generation failed"
+      : progress.status === "connecting"
+        ? "Waiting for the first generation event"
+        : !current && progress.status !== "completed"
+          ? "Finishing the editable website"
+          : null;
 
   return (
-    <section className="generation-workspace" aria-live="polite">
-      <p className="generation-workspace__eyebrow">Website generation</p>
-      <h2>{failed ? "Generation stopped" : current?.label ?? (progress.status === "completed" ? "Your website is ready" : "Starting website generation")}</h2>
-      <p className="generation-workspace__status">
-        {progress.connection === "recovering"
-          ? "Reconnecting to generation progress. Completed stages stay as reported by the server."
-          : failed
-            ? generation.error?.message ?? "Website generation failed."
-            : current
-              ? `${current.label}…`
-              : progress.status === "connecting"
-                ? "Waiting for the first generation event."
-                : "Finishing the editable website."}
-      </p>
+    <section className="generation-workspace" aria-live="polite" data-failed={failed ? "true" : undefined}>
+      <div className="generation-workspace__head">
+        <p className="generation-workspace__eyebrow">Website generation</p>
+        <p className="generation-workspace__count">{doneCount} of {GENERATION_STEPS.length} stages</p>
+      </div>
+      <h2>{heading}</h2>
+      {status && <p className="generation-workspace__status">{status}</p>}
       {progress.direction && <p className="generation-workspace__direction">Design direction: {progress.direction}</p>}
+      <p className="generation-workspace__draft">
+        <span className="website-create__draft-mark" aria-hidden />
+        This run saves a draft. Nothing is published
+      </p>
       <ol className="generation-workspace__timeline">
-        {GENERATION_STEPS.map((step) => {
+        {GENERATION_STEPS.map((step, index) => {
           const done = progress.completed.includes(step.id);
           const active = !done && current?.id === step.id && !failed;
           const detail = progress.details[step.id];
@@ -52,7 +62,7 @@ export function GenerationWorkspace({
           return (
             <li key={step.id} data-state={done ? "done" : active ? "active" : "pending"}>
               <span className="generation-workspace__marker" aria-hidden>
-                {done ? <Check size={14} /> : active ? <Loader2 size={14} className="studio-spin" /> : null}
+                {done ? <Check size={16} strokeWidth={1.5} /> : active ? <Loader2 size={16} strokeWidth={1.5} className="website-create__spin" /> : index + 1}
               </span>
               <div>
                 <strong>{done ? step.done : step.label}</strong>
@@ -70,7 +80,7 @@ export function GenerationWorkspace({
       </ol>
       {failed && (
         <button type="button" className="website-create__primary" onClick={() => void generation.generate()}>
-          <RotateCcw size={15} /> Retry generation
+          <RotateCcw size={16} strokeWidth={1.5} /> Retry generation
         </button>
       )}
     </section>

@@ -536,7 +536,7 @@ export function OverviewReferralCard() {
           <>
             <div className="overview-referral-banner-copy">
               <span className="overview-referral-icon" aria-hidden="true">
-                <Gift size={16} />
+                <Gift size={16} strokeWidth={1.5} />
               </span>
               <div>
                 <strong>Invite & earn Pro</strong>

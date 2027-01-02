@@ -62,11 +62,18 @@ try {
       if (!isDeepStrictEqual(normalized, data)) fail(`${file}: normalizeStudioData changed the document.`);
       for (const section of data.content ?? []) {
         const defaults = sectionRegistry[section.type]?.defaults ?? {};
+        const contractProps = contract.components?.[section.type]?.properties ?? {};
         for (const [key, value] of Object.entries(section.props ?? {})) {
           if (["variant", "tone", "spacing", "anchor", "columns"].includes(key)) continue;
           const sample = defaults[key];
+          const generatedDefault = contractProps[key]?.empty;
           const meaningful = typeof value === "string" ? value.length > 0 : typeof value === "object" && value !== null;
-          if (meaningful && JSON.stringify(value) !== "[]" && isDeepStrictEqual(value, sample)) {
+          if (
+            meaningful &&
+            JSON.stringify(value) !== "[]" &&
+            isDeepStrictEqual(value, sample) &&
+            !isDeepStrictEqual(value, generatedDefault)
+          ) {
             fail(`${file}: ${section.type}.${key} matches the sample default.`);
           }
         }

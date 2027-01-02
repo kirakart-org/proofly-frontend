@@ -10,6 +10,7 @@ import {
   Copy,
   Gift,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Menu,
   MessageSquareHeart,
@@ -18,7 +19,6 @@ import {
   Search,
   Settings2,
   Star,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -40,7 +40,7 @@ const navigation = [
   { path: "portfolio", label: "Portfolio", icon: BriefcaseBusiness },
   { path: "testimonials", label: "Testimonials", icon: Star },
   { path: "enquiries", label: "Enquiries", icon: MessageSquareText },
-  { path: "builder", label: "Website Builder", icon: Sparkles },
+  { path: "builder", label: "Website Builder", icon: LayoutTemplate },
 ];
 
 const commandItems = [
@@ -230,7 +230,7 @@ function DashboardShell() {
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation"
           >
-            <Menu size={19} />
+            <Menu size={16} strokeWidth={1.5} />
           </Button>
           <span className="brand-lockup workspace-brand">
             <BrandLogo height={30} />
@@ -245,7 +245,7 @@ function DashboardShell() {
             onClick={() => setCommandOpen(true)}
             aria-label="Open search"
           >
-            <Search size={15} />
+            <Search size={16} strokeWidth={1.5} />
             <span>Search</span>
             <kbd>Ctrl K</kbd>
           </button>
@@ -255,7 +255,7 @@ function DashboardShell() {
             aria-label="Notifications"
             title="No new notifications"
           >
-            <Bell size={16} />
+            <Bell size={16} strokeWidth={1.5} />
           </button>
           {data.business.id && publicProfileUrl ? (
             <a
@@ -266,7 +266,7 @@ function DashboardShell() {
             >
               <span className="status-dot" aria-hidden="true" />
               <span>View live page</span>
-              <ArrowUpRight size={15} />
+              <ArrowUpRight size={16} strokeWidth={1.5} />
             </a>
           ) : null}
           <ThemeToggle />
@@ -282,7 +282,7 @@ function DashboardShell() {
             >
               <span className="user-avatar">{accountInitials}</span>
               <span className="user-email">{accountName}</span>
-              <ChevronDown size={14} />
+              <ChevronDown size={16} strokeWidth={1.5} />
             </button>
             {accountMenuOpen && (
               <div className="account-menu" role="menu">
@@ -368,10 +368,10 @@ function DashboardShell() {
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
             >
-              <X size={18} />
+              <X size={16} strokeWidth={1.5} />
             </Button>
           </div>
-          <div className="workspace-label">YOUR WORKSPACE</div>
+          <div className="workspace-label">Your workspace</div>
           <nav className="workspace-nav" aria-label="Workspace">
             {navigation.map(({ path, label, icon: Icon }) => (
               <NavLink
@@ -380,7 +380,7 @@ function DashboardShell() {
                 end={path === "overview"}
                 onClick={() => setMobileOpen(false)}
               >
-                <Icon size={17} strokeWidth={1.8} />
+                <Icon size={16} strokeWidth={1.5} />
                 <span>{label}</span>
                 {path === "enquiries" &&
                   data.leads.filter((lead) => lead.status === "New").length > 0 && (
@@ -399,9 +399,9 @@ function DashboardShell() {
                 onClick={() => setMobileOpen(false)}
                 aria-label="Open referral details"
               >
-                <Gift size={15} strokeWidth={2} aria-hidden="true" />
+                <Gift size={16} strokeWidth={1.5} aria-hidden="true" />
                 <strong>Refer and earn</strong>
-                <ArrowRight size={14} className="sidebar-referral-arrow" aria-hidden="true" />
+                <ArrowRight size={16} strokeWidth={1.5} className="sidebar-referral-arrow" aria-hidden="true" />
               </NavLink>
               <span className="sidebar-referral-description">
                 Invite a friend and earn rewards.
@@ -412,20 +412,21 @@ function DashboardShell() {
                 onClick={() => void handleCopyReferralLink()}
                 disabled={isCopyingReferralLink}
               >
-                <Copy size={12} aria-hidden="true" />
+                <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
                 {isCopyingReferralLink ? "Copying link..." : "Get invite link"}
               </button>
             </div>
           </div>
           <div className="sidebar-footer sidebar-footer-with-referral">
+            <div className="workspace-label">Account</div>
             <NavLink to="/app/billing" onClick={() => setMobileOpen(false)}>
-              <CreditCard size={17} /> Billing & Usage
+              <CreditCard size={16} strokeWidth={1.5} /> Billing & Usage
             </NavLink>
             <NavLink to="/app/settings" onClick={() => setMobileOpen(false)}>
-              <Settings2 size={17} /> Settings
+              <Settings2 size={16} strokeWidth={1.5} /> Settings
             </NavLink>
             <NavLink to="/app/help" onClick={() => setMobileOpen(false)}>
-              <CircleHelp size={17} /> Help & support
+              <CircleHelp size={16} strokeWidth={1.5} /> Help & support
             </NavLink>
           </div>
         </aside>

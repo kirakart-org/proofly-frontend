@@ -241,7 +241,7 @@ export const contactSection = defineSection<ContactSectionProps>({
     hours: "Tue – Sun · 7am – 3pm\nClosed Mondays",
     image: bakeryImages.display,
     showForm: true,
-    submitLabel: "Send enquiry",
+    submitLabel: "Send Enquiry",
   },
   content: {
     eyebrow: text("Eyebrow"),
